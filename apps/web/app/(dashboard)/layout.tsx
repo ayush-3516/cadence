@@ -4,6 +4,7 @@ import { useEffect, useState } from "react";
 import { SignInButton } from "../../components/SignInButton.js";
 import { CreateMerchantPrompt } from "../../components/CreateMerchantPrompt.js";
 import { DashboardNav } from "../../components/DashboardNav.js";
+import { DashboardHeader } from "../../components/DashboardHeader.js";
 import { apiFetch, ApiError } from "../../lib/apiFetch.js";
 
 type AuthState = "checking" | "signed-out" | "no-merchant" | "ready";
@@ -48,7 +49,10 @@ export default function DashboardLayout({ children }: { children: React.ReactNod
   return (
     <div className="flex min-h-screen">
       <DashboardNav />
-      <div className="flex-1 p-8">{children}</div>
+      <div className="flex-1 flex flex-col">
+        <DashboardHeader />
+        <div className="flex-1 p-8">{children}</div>
+      </div>
     </div>
   );
 }
