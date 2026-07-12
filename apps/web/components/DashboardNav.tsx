@@ -54,7 +54,7 @@ export function DashboardNav() {
           const active = isActive(pathname, item.href);
           const classes = active
             ? "flex items-center gap-2 rounded-md px-3 py-2 text-sm font-body bg-sapphire/10 text-sapphire"
-            : "flex items-center gap-2 rounded-md px-3 py-2 text-sm font-body hover:bg-sapphire/5";
+            : "flex items-center gap-2 rounded-md px-3 py-2 text-sm font-body hover:bg-sapphire/10";
           return (
             <li key={item.href}>
               <Link href={item.href} className={classes}>

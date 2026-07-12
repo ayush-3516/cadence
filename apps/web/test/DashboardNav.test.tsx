@@ -8,6 +8,14 @@ vi.mock("next/navigation", () => ({
   usePathname: () => mockUsePathname(),
 }));
 
+// Exact class-token membership, not substring containment: the inactive
+// treatment is "hover:bg-sapphire/10", which *contains* "bg-sapphire/10" as
+// a substring, so a naive .toContain("bg-sapphire/10") false-positives on
+// the inactive (hover-only) link too.
+function hasClass(el: HTMLElement, className: string): boolean {
+  return el.className.split(/\s+/).includes(className);
+}
+
 describe("DashboardNav", () => {
   afterEach(() => {
     cleanup();
@@ -17,14 +25,14 @@ describe("DashboardNav", () => {
     mockUsePathname.mockReturnValue("/dashboard/plans");
     render(<DashboardNav />);
     const plansLink = screen.getByRole("link", { name: "Plans" });
-    expect(plansLink.className).toContain("bg-sapphire/10");
+    expect(hasClass(plansLink, "bg-sapphire/10")).toBe(true);
     const overviewLink = screen.getByRole("link", { name: "Overview" });
-    expect(overviewLink.className).not.toContain("bg-sapphire/10");
+    expect(hasClass(overviewLink, "bg-sapphire/10")).toBe(false);
   });
 
   it("highlights Overview exactly on the /dashboard root, not on nested routes", () => {
     mockUsePathname.mockReturnValue("/dashboard/plans");
     render(<DashboardNav />);
-    expect(screen.getByRole("link", { name: "Overview" }).className).not.toContain("bg-sapphire/10");
+    expect(hasClass(screen.getByRole("link", { name: "Overview" }), "bg-sapphire/10")).toBe(false);
   });
 });
