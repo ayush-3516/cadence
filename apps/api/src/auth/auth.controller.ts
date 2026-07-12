@@ -30,4 +30,10 @@ export class AuthController {
 
     return { address };
   }
+
+  @Post("logout")
+  logout(@Res({ passthrough: true }) reply: FastifyReply) {
+    reply.clearCookie(SESSION_COOKIE_NAME, { path: "/" });
+    reply.status(204);
+  }
 }

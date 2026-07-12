@@ -114,4 +114,41 @@ describe("SIWE auth flow", () => {
     expect(response.status).toBe(401);
     expect(response.body.error.code).toBe("invalid_signature");
   });
+
+  it("logs out by clearing the session cookie", async () => {
+    const nonceResponse = await request(server).post("/v1/auth/nonce").send();
+    const { nonce } = nonceResponse.body;
+
+    const wallet = Wallet.createRandom();
+    const siweMessage = new SiweMessage({
+      domain: "localhost",
+      address: wallet.address,
+      uri: "http://localhost:3000",
+      version: "1",
+      chainId: 1,
+      nonce,
+    });
+    const messageToSign = siweMessage.prepareMessage();
+    const signature = await wallet.signMessage(messageToSign);
+
+    const verifyResponse = await request(server).post("/v1/auth/verify").send({ message: messageToSign, signature });
+    const sessionCookie = (verifyResponse.headers["set-cookie"][0] as string).split(";")[0];
+
+    const logoutResponse = await request(server).post("/v1/auth/logout").set("Cookie", sessionCookie).send();
+    expect(logoutResponse.status).toBe(204);
+    const logoutCookieHeader = logoutResponse.headers["set-cookie"][0] as string;
+    expect(logoutCookieHeader).toContain("cadence_session=;");
+
+    // No merchant record was ever created for this freshly-signed-in wallet
+    // (the test never calls POST /v1/merchants), so `merchants/me` resolves the
+    // session cookie fine but finds no merchant and throws `merchant_not_found`
+    // (an `invalid_request_error`, mapped to 400 in errors.ts) -- see
+    // apps/api/src/merchants/merchants.controller.ts. This is unrelated to
+    // logout; it just proves the cookie sent back by verify() still resolves.
+    const meResponse = await request(server).get("/v1/merchants/me").set("Cookie", sessionCookie);
+    expect(meResponse.status).toBe(400);
+
+    const meAfterLogout = await request(server).get("/v1/merchants/me").set("Cookie", logoutCookieHeader.split(";")[0]);
+    expect(meAfterLogout.status).toBe(401);
+  });
 });
