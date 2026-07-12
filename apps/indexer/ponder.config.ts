@@ -23,19 +23,19 @@ export default createConfig({
       chain: "anvilLocal",
       abi: subscriptionManagerAbi,
       address: deployment.subscriptionManager,
-      startBlock: 43690474,
+      startBlock: 43992632,
     },
     PullSplitFactoryV2o2: {
       chain: "anvilLocal",
       abi: splitV2FactoryAbi,
       address: PULL_SPLIT_FACTORY_V2O2_ADDRESS,
-      startBlock: 43690474,
+      startBlock: 43992632,
     },
     SplitsWarehouse: {
       chain: "anvilLocal",
       abi: splitsWarehouseAbi,
       address: SPLITS_WAREHOUSE_ADDRESS,
-      startBlock: 43690474,
+      startBlock: 43992632,
     },
   },
 });
