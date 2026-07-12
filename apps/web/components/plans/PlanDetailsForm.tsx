@@ -1,6 +1,7 @@
 "use client";
 
 import { useState } from "react";
+import { Card } from "@cadence/ui";
 
 export interface PlanRecipientInput {
   address: string;
@@ -71,56 +72,58 @@ export function PlanDetailsForm({ onContinue }: PlanDetailsFormProps) {
 
   return (
     <div className="flex flex-col gap-6 max-w-xl">
-      <div>
-        <label htmlFor="plan-amount" className="block font-body text-sm mb-1">
-          Amount (USDC)
-        </label>
-        <input
-          id="plan-amount"
-          type="text"
-          value={amount}
-          onChange={(e) => setAmount(e.target.value)}
-          className="w-full rounded-md border border-slate/25 px-3 py-2 font-data"
-        />
-      </div>
+      <Card className="flex flex-col gap-6">
+        <div>
+          <label htmlFor="plan-amount" className="block font-body text-sm mb-1">
+            Amount (USDC)
+          </label>
+          <input
+            id="plan-amount"
+            type="text"
+            value={amount}
+            onChange={(e) => setAmount(e.target.value)}
+            className="w-full rounded-md border border-slate/25 px-3 py-2 font-data"
+          />
+        </div>
 
-      <div>
-        <label htmlFor="plan-period" className="block font-body text-sm mb-1">
-          Billing period
-        </label>
-        <select
-          id="plan-period"
-          value={periodSeconds}
-          onChange={(e) => setPeriodSeconds(Number(e.target.value))}
-          className="w-full rounded-md border border-slate/25 px-3 py-2"
-        >
-          {PERIOD_OPTIONS.map((opt) => (
-            <option key={opt.seconds} value={opt.seconds}>
-              {opt.label}
-            </option>
-          ))}
-        </select>
-      </div>
+        <div>
+          <label htmlFor="plan-period" className="block font-body text-sm mb-1">
+            Billing period
+          </label>
+          <select
+            id="plan-period"
+            value={periodSeconds}
+            onChange={(e) => setPeriodSeconds(Number(e.target.value))}
+            className="w-full rounded-md border border-slate/25 px-3 py-2"
+          >
+            {PERIOD_OPTIONS.map((opt) => (
+              <option key={opt.seconds} value={opt.seconds}>
+                {opt.label}
+              </option>
+            ))}
+          </select>
+        </div>
 
-      <div>
-        <label htmlFor="plan-trial" className="block font-body text-sm mb-1">
-          Trial period
-        </label>
-        <select
-          id="plan-trial"
-          value={trialSeconds}
-          onChange={(e) => setTrialSeconds(Number(e.target.value))}
-          className="w-full rounded-md border border-slate/25 px-3 py-2"
-        >
-          {TRIAL_OPTIONS.map((opt) => (
-            <option key={opt.seconds} value={opt.seconds}>
-              {opt.label}
-            </option>
-          ))}
-        </select>
-      </div>
+        <div>
+          <label htmlFor="plan-trial" className="block font-body text-sm mb-1">
+            Trial period
+          </label>
+          <select
+            id="plan-trial"
+            value={trialSeconds}
+            onChange={(e) => setTrialSeconds(Number(e.target.value))}
+            className="w-full rounded-md border border-slate/25 px-3 py-2"
+          >
+            {TRIAL_OPTIONS.map((opt) => (
+              <option key={opt.seconds} value={opt.seconds}>
+                {opt.label}
+              </option>
+            ))}
+          </select>
+        </div>
+      </Card>
 
-      <div className="flex flex-col gap-3">
+      <Card className="flex flex-col gap-3">
         <span className="font-body text-sm">Recipients</span>
         {recipients.map((recipient, index) => (
           <div key={index} className="flex gap-3">
@@ -154,7 +157,7 @@ export function PlanDetailsForm({ onContinue }: PlanDetailsFormProps) {
         <button type="button" onClick={addRecipient} className="self-start rounded-md border border-slate/25 px-3 py-1.5 text-sm font-body">
           Add recipient
         </button>
-      </div>
+      </Card>
 
       <button
         type="button"

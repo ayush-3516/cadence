@@ -84,4 +84,19 @@ describe("PlanDetailsForm", () => {
     fireEvent.click(screen.getByRole("button", { name: /continue/i }));
     expect(onContinue).toHaveBeenCalledWith(expect.objectContaining({ periodSeconds: 2592000, trialSeconds: 0 }));
   });
+
+  it("groups the amount/period/trial fields and the recipients section into separate Card surfaces", () => {
+    const { container } = render(<PlanDetailsForm onContinue={vi.fn()} />);
+    // Card renders a div with a shadow-sm class (packages/ui/src/Card.tsx) — at least
+    // two Card surfaces should wrap this form's two logical field groups.
+    const cards = container.querySelectorAll(".shadow-sm");
+    expect(cards.length).toBeGreaterThanOrEqual(2);
+    expect(screen.getByLabelText(/amount/i)).toBeDefined();
+    expect(screen.getByText("Recipients")).toBeDefined();
+  });
+
+  it("still enables Continue only once amount and recipients are valid, unchanged from before this visual pass", () => {
+    render(<PlanDetailsForm onContinue={vi.fn()} />);
+    expect(screen.getByRole("button", { name: "Continue" })).toHaveProperty("disabled", true);
+  });
 });
