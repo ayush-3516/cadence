@@ -17,10 +17,13 @@ export class ApiError extends Error {
 const BASE_URL = process.env.NEXT_PUBLIC_API_BASE_URL ?? "http://localhost:3000";
 
 export async function apiFetch(path: string, options: RequestInit = {}): Promise<unknown> {
+  // Only claim a JSON body when one exists — Fastify rejects
+  // `Content-Type: application/json` with an empty body
+  // (FST_ERR_CTP_EMPTY_JSON_BODY), e.g. on POST /v1/auth/nonce.
   const response = await fetch(`${BASE_URL}${path}`, {
     ...options,
     credentials: "include",
-    headers: { "Content-Type": "application/json", ...options.headers },
+    headers: { ...(options.body != null ? { "Content-Type": "application/json" } : {}), ...options.headers },
   });
 
   const text = await response.clone().text();
