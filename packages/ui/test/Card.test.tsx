@@ -1,8 +1,16 @@
-import { describe, expect, it } from "vitest";
-import { render, screen } from "@testing-library/react";
+import { describe, expect, it, afterEach } from "vitest";
+import { render, screen, cleanup } from "@testing-library/react";
 import { Card } from "../src/Card.js";
 
 describe("Card", () => {
+  // @testing-library/react's auto-cleanup relies on globalThis.afterEach,
+  // which isn't registered here since this project's vitest config doesn't
+  // set test.globals: true. Without explicit cleanup, the first test's DOM
+  // leaks into the second (both render text "Hello").
+  afterEach(() => {
+    cleanup();
+  });
+
   it("renders children inside an elevated surface", () => {
     render(<Card>Hello</Card>);
     const el = screen.getByText("Hello");
