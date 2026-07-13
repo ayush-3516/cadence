@@ -22,16 +22,18 @@ export async function reconcileDunningState(
   db: DbClient,
   chainId: number,
   enqueueWebhookDelivery: (deliveryId: string) => Promise<void>,
+  enqueueNotification?: (params: { type: string; customerId: string; data: object }) => Promise<void>,
 ): Promise<void> {
-  await createRowsForNewFailures(db, chainId, enqueueWebhookDelivery);
+  await createRowsForNewFailures(db, chainId, enqueueWebhookDelivery, enqueueNotification);
   await deleteRowsForRecoveredSubscriptions(db, chainId);
-  await advanceOrExhaustRepeatFailures(db, chainId, enqueueWebhookDelivery);
+  await advanceOrExhaustRepeatFailures(db, chainId, enqueueWebhookDelivery, enqueueNotification);
 }
 
 async function createRowsForNewFailures(
   db: DbClient,
   chainId: number,
   enqueueWebhookDelivery: (deliveryId: string) => Promise<void>,
+  enqueueNotification?: (params: { type: string; customerId: string; data: object }) => Promise<void>,
 ): Promise<void> {
   const existingIds = await db.select({ id: schema.dunningState.onchainSubId }).from(schema.dunningState);
   const existingIdSet = existingIds.map((r) => r.id);
@@ -81,10 +83,11 @@ async function createRowsForNewFailures(
     if (merchant) {
       await emitEvent(
         db,
-        { merchantId: merchant.id, type: "subscription.payment_failed", data: { onchain_sub_id: sub.onchainSubId, attempt: 1 } },
+        { merchantId: merchant.id, type: "subscription.payment_failed", data: { onchain_sub_id: sub.onchainSubId, attempt: 1 }, customerAddress: sub.subscriberAddress },
         async (deliveryId) => {
           await enqueueWebhookDelivery(deliveryId);
         },
+        enqueueNotification,
       );
     }
   }
@@ -107,6 +110,7 @@ async function advanceOrExhaustRepeatFailures(
   db: DbClient,
   chainId: number,
   enqueueWebhookDelivery: (deliveryId: string) => Promise<void>,
+  enqueueNotification?: (params: { type: string; customerId: string; data: object }) => Promise<void>,
 ): Promise<void> {
   const dueForRetryCheck = await db
     .select({ dunning: schema.dunningState, sub: onchainSchema.onchainSubscription })
@@ -140,10 +144,11 @@ async function advanceOrExhaustRepeatFailures(
       if (merchant) {
         await emitEvent(
           db,
-          { merchantId: merchant.id, type: "subscription.payment_failed", data: { onchain_sub_id: dunning.onchainSubId, attempt: nextAttempt } },
+          { merchantId: merchant.id, type: "subscription.payment_failed", data: { onchain_sub_id: dunning.onchainSubId, attempt: nextAttempt }, customerAddress: sub.subscriberAddress },
           async (deliveryId) => {
             await enqueueWebhookDelivery(deliveryId);
           },
+          enqueueNotification,
         );
       }
     } else {

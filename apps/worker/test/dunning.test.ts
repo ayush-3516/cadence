@@ -1,4 +1,4 @@
-import { afterAll, beforeAll, describe, expect, it } from "vitest";
+import { afterAll, beforeAll, describe, expect, it, vi } from "vitest";
 import { PostgreSqlContainer, StartedPostgreSqlContainer } from "@testcontainers/postgresql";
 import { execSync } from "node:child_process";
 import path from "node:path";
@@ -232,5 +232,47 @@ describe("reconcileDunningState", () => {
     [row] = await db.select().from(schema.dunningState).where(eq(schema.dunningState.onchainSubId, subId));
     expect(row.exhausted).toBe(true);
     expect(row.attempt).toBe(4);
+  });
+
+  it("enqueues a notification for a newly past_due subscription's customer", async () => {
+    const planId = await seedPlan();
+    await db.insert(schema.merchant).values({ name: "Notif Test Co", ownerAddress: "0xabc0000000000000000000000000000000000a" }).onConflictDoNothing();
+    const [merchantRow] = await db.select().from(schema.merchant).where(eq(schema.merchant.ownerAddress, "0xabc0000000000000000000000000000000000a"));
+    const subId = await seedSub(planId, { subscriberAddress: "0x7770000000000000000000000000000000003c" });
+    await db.insert(schema.customer).values({ merchantId: merchantRow.id, address: "0x7770000000000000000000000000000000003c", email: "sub@example.com" });
+    const enqueueNotification = vi.fn();
+
+    await reconcileDunningState(db, 84532, async () => {}, enqueueNotification);
+
+    expect(enqueueNotification).toHaveBeenCalledWith({ type: "subscription.payment_failed", customerId: expect.any(String), data: { onchain_sub_id: subId, attempt: 1 } });
+  });
+
+  it("enqueues a notification again on a retry attempt", async () => {
+    const planId = await seedPlan();
+    await db.insert(schema.merchant).values({ name: "Notif Retry Co", ownerAddress: "0xabc0000000000000000000000000000000000a" }).onConflictDoNothing();
+    const [merchantRow] = await db.select().from(schema.merchant).where(eq(schema.merchant.ownerAddress, "0xabc0000000000000000000000000000000000a"));
+    const subId = await seedSub(planId, { subscriberAddress: "0x8880000000000000000000000000000000004d" });
+    await db.insert(schema.customer).values({ merchantId: merchantRow.id, address: "0x8880000000000000000000000000000000004d", email: "retry@example.com" });
+    await db.insert(schema.dunningState).values({
+      onchainSubId: subId,
+      attempt: 1,
+      nextRetryAt: new Date(Date.now() - 1000),
+      exhausted: false,
+      ladder: ["1d", "3d", "5d", "7d"],
+    });
+    const enqueueNotification = vi.fn();
+
+    await reconcileDunningState(db, 84532, async () => {}, enqueueNotification);
+
+    expect(enqueueNotification).toHaveBeenCalledWith({ type: "subscription.payment_failed", customerId: expect.any(String), data: { onchain_sub_id: subId, attempt: 2 } });
+  });
+
+  it("does not throw when enqueueNotification is omitted", async () => {
+    const planId = await seedPlan();
+    const subId = await seedSub(planId);
+
+    await expect(reconcileDunningState(db, 84532, async () => {})).resolves.not.toThrow();
+    const [row] = await db.select().from(schema.dunningState).where(eq(schema.dunningState.onchainSubId, subId));
+    expect(row).toBeDefined();
   });
 });
