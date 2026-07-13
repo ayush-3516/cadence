@@ -70,6 +70,16 @@ export const dunningState = pgTable("dunning_state", {
   updatedAt: timestamp("updated_at", { withTimezone: true }).notNull().defaultNow(),
 });
 
+export const notificationLog = pgTable(
+  "notification_log",
+  {
+    onchainSubId: numeric("onchain_sub_id", { precision: 78, scale: 0 }).notNull(),
+    eventType: text("event_type").notNull(),
+    sentAt: timestamp("sent_at", { withTimezone: true }).notNull().defaultNow(),
+  },
+  (table) => [primaryKey({ columns: [table.onchainSubId, table.eventType] })],
+);
+
 export const webhookStatusEnum = pgEnum("webhook_status", ["enabled", "disabled"]);
 export const deliveryStatusEnum = pgEnum("delivery_status", ["pending", "succeeded", "failed", "dead"]);
 

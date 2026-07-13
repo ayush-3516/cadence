@@ -50,6 +50,13 @@
       "when": 1783431039099,
       "tag": "0006_overrated_nebula",
       "breakpoints": true
+    },
+    {
+      "idx": 7,
+      "version": "7",
+      "when": 1783950880209,
+      "tag": "0007_add_notification_log",
+      "breakpoints": true
     }
   ]
 }
