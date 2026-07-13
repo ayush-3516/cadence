@@ -1,3 +1,7 @@
+import { eq } from "drizzle-orm";
+import { schema } from "@cadence/db";
+import type { DbClient } from "@cadence/db";
+
 export function renderTemplate(type: string, data: object, portalBaseUrl: string): { subject: string; html: string } | null {
   switch (type) {
     case "subscription.payment_failed":
@@ -20,4 +24,38 @@ export function renderTemplate(type: string, data: object, portalBaseUrl: string
     default:
       return null;
   }
+}
+
+export interface NotificationConfig {
+  resendApiKey: string;
+  emailFromAddress: string;
+  portalBaseUrl: string;
+  resendApiUrl?: string; // overridable for tests; defaults to the real Resend endpoint
+}
+
+export async function processNotificationJob(
+  db: DbClient,
+  config: NotificationConfig,
+  job: { type: string; customerId: string; data: object },
+): Promise<void> {
+  const [customer] = await db.select().from(schema.customer).where(eq(schema.customer.id, job.customerId));
+  if (!customer?.email) return; // opted out since enqueue, or the row is gone — no-op
+
+  const template = renderTemplate(job.type, job.data, config.portalBaseUrl);
+  if (!template) return; // unknown type — defensive; should never happen given NOTIFIABLE_EVENT_TYPES gates enqueue
+
+  try {
+    await fetch(config.resendApiUrl ?? "https://api.resend.com/emails", {
+      method: "POST",
+      headers: { Authorization: `Bearer ${config.resendApiKey}`, "Content-Type": "application/json" },
+      body: JSON.stringify({ from: config.emailFromAddress, to: customer.email, subject: template.subject, html: template.html }),
+      signal: AbortSignal.timeout(10_000),
+    });
+  } catch (err) {
+    // Fire-and-forget by design (PRD D.2: "low priority; non-blocking") -- unlike
+    // webhook-queue, a failed send here is not retried at the application level.
+    console.error(`notification send failed for customerId=${job.customerId} type=${job.type}:`, err);
+  }
+  // A non-2xx response is not inspected either, for the same reason -- there is
+  // no delivery-tracking table for notifications (unlike webhook_delivery).
 }
