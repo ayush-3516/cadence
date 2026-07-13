@@ -160,3 +160,50 @@ async function advanceOrExhaustRepeatFailures(
     }
   }
 }
+
+export async function reconcileCanceledSubscriptions(
+  db: DbClient,
+  chainId: number,
+  enqueueWebhookDelivery: (deliveryId: string) => Promise<void>,
+  enqueueNotification?: (params: { type: string; customerId: string; data: object }) => Promise<void>,
+): Promise<void> {
+  const alreadyNotified = await db
+    .select({ onchainSubId: schema.notificationLog.onchainSubId })
+    .from(schema.notificationLog)
+    .where(eq(schema.notificationLog.eventType, "subscription.canceled"));
+  const notifiedIds = alreadyNotified.map((r) => r.onchainSubId);
+
+  const newlyCanceled = await db
+    .select()
+    .from(onchainSchema.onchainSubscription)
+    .where(
+      and(
+        eq(onchainSchema.onchainSubscription.status, "canceled"),
+        eq(onchainSchema.onchainSubscription.chainId, chainId),
+        notifiedIds.length > 0 ? notInArray(onchainSchema.onchainSubscription.onchainSubId, notifiedIds) : undefined,
+      ),
+    );
+
+  for (const sub of newlyCanceled) {
+    const [plan] = await db.select().from(onchainSchema.onchainPlan).where(eq(onchainSchema.onchainPlan.onchainPlanId, sub.onchainPlanId));
+    if (!plan) continue;
+
+    const [merchant] = await db
+      .select()
+      .from(schema.merchant)
+      .where(and(eq(schema.merchant.ownerAddress, plan.merchantAddress), eq(schema.merchant.livemode, false)));
+    if (!merchant) continue;
+
+    await emitEvent(
+      db,
+      { merchantId: merchant.id, type: "subscription.canceled", data: { onchain_sub_id: sub.onchainSubId }, customerAddress: sub.subscriberAddress },
+      async (deliveryId) => {
+        await enqueueWebhookDelivery(deliveryId);
+      },
+      enqueueNotification,
+    );
+
+    await db.insert(schema.notificationLog).values({ onchainSubId: sub.onchainSubId, eventType: "subscription.canceled" });
+    console.log(`dunning: subscription_canceled subId=${sub.onchainSubId}`);
+  }
+}
