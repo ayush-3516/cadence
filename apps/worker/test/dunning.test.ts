@@ -4,7 +4,7 @@ import { execSync } from "node:child_process";
 import path from "node:path";
 import { and, eq } from "drizzle-orm";
 import { createDbClient, schema, onchainSchema, type DbClient } from "@cadence/db";
-import { parseDuration, reconcileDunningState, reconcileCanceledSubscriptions } from "../src/dunning.js";
+import { parseDuration, reconcileDunningState, reconcileCanceledSubscriptions, reconcileTrialEndingSoon } from "../src/dunning.js";
 
 describe("parseDuration", () => {
   it("parses days", () => {
@@ -396,5 +396,136 @@ describe("reconcileCanceledSubscriptions", () => {
     await reconcileCanceledSubscriptions(db, 84532, async () => {}, enqueueNotification);
 
     expect(enqueueNotification).toHaveBeenCalledWith({ type: "subscription.canceled", customerId: expect.any(String), data: { onchain_sub_id: subId } });
+  });
+});
+
+describe("reconcileTrialEndingSoon", () => {
+  let container: StartedPostgreSqlContainer;
+  let db: DbClient;
+  let planCounter = 2000;
+  let subCounter = 2000;
+
+  beforeAll(async () => {
+    container = await new PostgreSqlContainer("postgres:16").withDatabase("cadence_test").start();
+    const url = container.getConnectionUri();
+    const dbCwd = path.resolve(__dirname, "../../../packages/db");
+    execSync("npx drizzle-kit migrate", { cwd: dbCwd, env: { ...process.env, DATABASE_URL: url }, stdio: "inherit" });
+    execSync("npx drizzle-kit migrate --config drizzle.onchain.config.ts", { cwd: dbCwd, env: { ...process.env, DATABASE_URL: url }, stdio: "inherit" });
+    db = createDbClient(url);
+  }, 60_000);
+
+  afterAll(async () => {
+    await (db as DbClient & { $client: { end(): Promise<void> } }).$client.end();
+    await container.stop();
+  });
+
+  async function seedTrialPlan(overrides: Partial<typeof onchainSchema.onchainPlan.$inferInsert> = {}) {
+    planCounter += 1;
+    const onchainPlanId = String(planCounter);
+    await db.insert(onchainSchema.onchainPlan).values({
+      onchainPlanId,
+      merchantAddress: "0xfed0000000000000000000000000000000000a",
+      payoutSplit: "0xdef0000000000000000000000000000000000b",
+      token: "0x0000000000000000000000000000000000000c",
+      amount: "20000000",
+      periodSeconds: 2592000n,
+      trialSeconds: 604800n,
+      active: true,
+      chainId: 84532,
+      ...overrides,
+    });
+    return onchainPlanId;
+  }
+
+  async function seedTrialSub(onchainPlanId: string, currentPeriodEnd: Date, overrides: Partial<typeof onchainSchema.onchainSubscription.$inferInsert> = {}) {
+    subCounter += 1;
+    const onchainSubId = String(subCounter);
+    await db.insert(onchainSchema.onchainSubscription).values({
+      onchainSubId,
+      onchainPlanId,
+      subscriberAddress: "0x2220000000000000000000000000000000000e",
+      status: "trialing",
+      currentPeriodEnd,
+      pausedRemaining: 0n,
+      pendingCancel: false,
+      chainId: 84532,
+      ...overrides,
+    });
+    return onchainSubId;
+  }
+
+  const NOW = new Date("2026-07-13T00:00:00Z");
+
+  it("fires trial_will_end for a trial ending in 2 days (within the 3-day window)", async () => {
+    const planId = await seedTrialPlan();
+    await db.insert(schema.merchant).values({ name: "Trial Test Co", ownerAddress: "0xfed0000000000000000000000000000000000a" }).onConflictDoNothing();
+    const subId = await seedTrialSub(planId, new Date(NOW.getTime() + 2 * 86_400_000));
+    const enqueueWebhookDelivery = vi.fn();
+
+    await reconcileTrialEndingSoon(db, 84532, enqueueWebhookDelivery, undefined, NOW);
+
+    expect(enqueueWebhookDelivery).toHaveBeenCalledTimes(0); // no webhook endpoint registered, but the log row still gets written
+    const logRows = await db.select().from(schema.notificationLog).where(and(eq(schema.notificationLog.onchainSubId, subId), eq(schema.notificationLog.eventType, "subscription.trial_will_end")));
+    expect(logRows).toHaveLength(1);
+  });
+
+  it("does not fire for a trial ending in 5 days (outside the 3-day window)", async () => {
+    const planId = await seedTrialPlan();
+    await db.insert(schema.merchant).values({ name: "Trial Test Co 2", ownerAddress: "0xfed0000000000000000000000000000000000a" }).onConflictDoNothing();
+    const subId = await seedTrialSub(planId, new Date(NOW.getTime() + 5 * 86_400_000));
+
+    await reconcileTrialEndingSoon(db, 84532, async () => {}, undefined, NOW);
+
+    const logRows = await db.select().from(schema.notificationLog).where(eq(schema.notificationLog.onchainSubId, subId));
+    expect(logRows).toHaveLength(0);
+  });
+
+  it("does not fire for a trial that already ended (in the past)", async () => {
+    const planId = await seedTrialPlan();
+    await db.insert(schema.merchant).values({ name: "Trial Test Co 3", ownerAddress: "0xfed0000000000000000000000000000000000a" }).onConflictDoNothing();
+    const subId = await seedTrialSub(planId, new Date(NOW.getTime() - 60_000));
+
+    await reconcileTrialEndingSoon(db, 84532, async () => {}, undefined, NOW);
+
+    const logRows = await db.select().from(schema.notificationLog).where(eq(schema.notificationLog.onchainSubId, subId));
+    expect(logRows).toHaveLength(0);
+  });
+
+  it("does not fire for a subscription that is not trialing", async () => {
+    const planId = await seedTrialPlan();
+    await db.insert(schema.merchant).values({ name: "Trial Test Co 4", ownerAddress: "0xfed0000000000000000000000000000000000a" }).onConflictDoNothing();
+    const subId = await seedTrialSub(planId, new Date(NOW.getTime() + 2 * 86_400_000), { status: "active" });
+
+    await reconcileTrialEndingSoon(db, 84532, async () => {}, undefined, NOW);
+
+    const logRows = await db.select().from(schema.notificationLog).where(eq(schema.notificationLog.onchainSubId, subId));
+    expect(logRows).toHaveLength(0);
+  });
+
+  it("does not re-fire on a second reconciliation pass", async () => {
+    const planId = await seedTrialPlan();
+    await db.insert(schema.merchant).values({ name: "Trial Test Co 5", ownerAddress: "0xfed0000000000000000000000000000000000a" }).onConflictDoNothing();
+    const subId = await seedTrialSub(planId, new Date(NOW.getTime() + 2 * 86_400_000));
+
+    await reconcileTrialEndingSoon(db, 84532, async () => {}, undefined, NOW);
+    const logRowsFirst = await db.select().from(schema.notificationLog).where(and(eq(schema.notificationLog.onchainSubId, subId), eq(schema.notificationLog.eventType, "subscription.trial_will_end")));
+    expect(logRowsFirst).toHaveLength(1);
+
+    await reconcileTrialEndingSoon(db, 84532, async () => {}, undefined, NOW);
+    const logRowsSecond = await db.select().from(schema.notificationLog).where(and(eq(schema.notificationLog.onchainSubId, subId), eq(schema.notificationLog.eventType, "subscription.trial_will_end")));
+    expect(logRowsSecond).toHaveLength(1);
+  });
+
+  it("passes the subscriber's address as customerAddress so an opted-in customer gets a notification enqueued", async () => {
+    const planId = await seedTrialPlan();
+    const [merchantRow] = await db.insert(schema.merchant).values({ name: "Trial Test Co 6", ownerAddress: "0xfed0000000000000000000000000000000000a", livemode: false }).onConflictDoNothing().returning();
+    const merchant = merchantRow ?? (await db.select().from(schema.merchant).where(eq(schema.merchant.ownerAddress, "0xfed0000000000000000000000000000000000a")))[0];
+    const subId = await seedTrialSub(planId, new Date(NOW.getTime() + 2 * 86_400_000), { subscriberAddress: "0x7770000000000000000000000000000000006f" });
+    await db.insert(schema.customer).values({ merchantId: merchant.id, address: "0x7770000000000000000000000000000000006f", email: "trial@example.com" });
+    const enqueueNotification = vi.fn();
+
+    await reconcileTrialEndingSoon(db, 84532, async () => {}, enqueueNotification, NOW);
+
+    expect(enqueueNotification).toHaveBeenCalledWith({ type: "subscription.trial_will_end", customerId: expect.any(String), data: { onchain_sub_id: subId } });
   });
 });

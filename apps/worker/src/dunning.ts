@@ -1,4 +1,4 @@
-import { and, eq, lte, ne, notInArray, sql } from "drizzle-orm";
+import { and, eq, gte, lte, ne, notInArray, sql } from "drizzle-orm";
 import { schema, onchainSchema } from "@cadence/db";
 import type { DbClient } from "@cadence/db";
 import { emitEvent } from "./events.js";
@@ -205,5 +205,59 @@ export async function reconcileCanceledSubscriptions(
 
     await db.insert(schema.notificationLog).values({ onchainSubId: sub.onchainSubId, eventType: "subscription.canceled" });
     console.log(`dunning: subscription_canceled subId=${sub.onchainSubId}`);
+  }
+}
+
+const TRIAL_ENDING_SOON_WINDOW_MS = 3 * 24 * 60 * 60 * 1000;
+
+export async function reconcileTrialEndingSoon(
+  db: DbClient,
+  chainId: number,
+  enqueueWebhookDelivery: (deliveryId: string) => Promise<void>,
+  enqueueNotification?: (params: { type: string; customerId: string; data: object }) => Promise<void>,
+  now: Date = new Date(),
+): Promise<void> {
+  const alreadyNotified = await db
+    .select({ onchainSubId: schema.notificationLog.onchainSubId })
+    .from(schema.notificationLog)
+    .where(eq(schema.notificationLog.eventType, "subscription.trial_will_end"));
+  const notifiedIds = alreadyNotified.map((r) => r.onchainSubId);
+
+  const windowEnd = new Date(now.getTime() + TRIAL_ENDING_SOON_WINDOW_MS);
+
+  const endingSoon = await db
+    .select()
+    .from(onchainSchema.onchainSubscription)
+    .where(
+      and(
+        eq(onchainSchema.onchainSubscription.status, "trialing"),
+        eq(onchainSchema.onchainSubscription.chainId, chainId),
+        gte(onchainSchema.onchainSubscription.currentPeriodEnd, now),
+        lte(onchainSchema.onchainSubscription.currentPeriodEnd, windowEnd),
+        notifiedIds.length > 0 ? notInArray(onchainSchema.onchainSubscription.onchainSubId, notifiedIds) : undefined,
+      ),
+    );
+
+  for (const sub of endingSoon) {
+    const [plan] = await db.select().from(onchainSchema.onchainPlan).where(eq(onchainSchema.onchainPlan.onchainPlanId, sub.onchainPlanId));
+    if (!plan) continue;
+
+    const [merchant] = await db
+      .select()
+      .from(schema.merchant)
+      .where(and(eq(schema.merchant.ownerAddress, plan.merchantAddress), eq(schema.merchant.livemode, false)));
+    if (!merchant) continue;
+
+    await emitEvent(
+      db,
+      { merchantId: merchant.id, type: "subscription.trial_will_end", data: { onchain_sub_id: sub.onchainSubId }, customerAddress: sub.subscriberAddress },
+      async (deliveryId) => {
+        await enqueueWebhookDelivery(deliveryId);
+      },
+      enqueueNotification,
+    );
+
+    await db.insert(schema.notificationLog).values({ onchainSubId: sub.onchainSubId, eventType: "subscription.trial_will_end" });
+    console.log(`dunning: trial_will_end subId=${sub.onchainSubId}`);
   }
 }
