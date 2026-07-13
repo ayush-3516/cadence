@@ -13,6 +13,9 @@ const REQUIRED_ENV = {
   S3_ACCESS_KEY_ID: "minioadmin",
   S3_SECRET_ACCESS_KEY: "minioadmin",
   S3_PUBLIC_BASE_URL: "http://localhost:9000/cadence-invoices-dev",
+  RESEND_API_KEY: "re_test_key",
+  EMAIL_FROM_ADDRESS: "billing@example.com",
+  PORTAL_BASE_URL: "http://localhost:3000",
 };
 
 describe("loadConfig", () => {

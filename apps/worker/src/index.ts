@@ -10,7 +10,7 @@ async function main() {
   const db = createDbClient(config.databaseUrl);
   const redis = new Redis(config.redisUrl, { maxRetriesPerRequest: null });
 
-  const { chargeSchedulerQueue, scheduleDueCharges, startChargeWorker, startWebhookWorker } = createQueues(config, db, redis);
+  const { chargeSchedulerQueue, scheduleDueCharges, startChargeWorker, startWebhookWorker, startNotificationWorker } = createQueues(config, db, redis);
 
   await chargeSchedulerQueue.upsertJobScheduler(
     `${CHARGE_SCHEDULER_QUEUE_NAME}-repeat`,
@@ -28,6 +28,7 @@ async function main() {
 
   const chargeWorker = startChargeWorker();
   const webhookWorker = startWebhookWorker();
+  const notificationWorker = startNotificationWorker();
 
   const analyticsRollupQueue = new Queue("analytics-rollup", { connection: redis });
   await analyticsRollupQueue.upsertJobScheduler(
@@ -50,6 +51,7 @@ async function main() {
     await schedulerQueueWorker.close();
     await chargeWorker.close();
     await webhookWorker.close();
+    await notificationWorker.close();
     await analyticsRollupWorker.close();
     await redis.quit();
     process.exit(0);

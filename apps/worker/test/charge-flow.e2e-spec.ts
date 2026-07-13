@@ -196,6 +196,9 @@ describe("Charge flow e2e", () => {
       s3Region: "auto",
       s3ForcePathStyle: true,
       s3PublicBaseUrl: `http://${minioContainer.getHost()}:${minioContainer.getPort()}/test-invoices`,
+      resendApiKey: "re_test_key",
+      emailFromAddress: "billing@example.com",
+      portalBaseUrl: "http://localhost:3000",
     };
     const { scheduleDueCharges, startChargeWorker } = createQueues(config, db, redis);
     const worker = startChargeWorker();
@@ -255,6 +258,9 @@ describe("Charge flow e2e", () => {
       s3Region: "auto",
       s3ForcePathStyle: true,
       s3PublicBaseUrl: `http://${minioContainer.getHost()}:${minioContainer.getPort()}/test-invoices`,
+      resendApiKey: "re_test_key",
+      emailFromAddress: "billing@example.com",
+      portalBaseUrl: "http://localhost:3000",
     };
     const { chargeQueue, startChargeWorker } = createQueues(config, db, redis);
     const worker = startChargeWorker();
@@ -417,6 +423,9 @@ describe("Charge flow e2e", () => {
       s3Region: "auto",
       s3ForcePathStyle: true,
       s3PublicBaseUrl: `http://${minioContainer.getHost()}:${minioContainer.getPort()}/test-invoices`,
+      resendApiKey: "re_test_key",
+      emailFromAddress: "billing@example.com",
+      portalBaseUrl: "http://localhost:3000",
     };
     // This test's own dedicated ioredis connection, rather than reusing the describe-level
     // `redis` shared by the two tests above: BullMQ's Worker/Queue default to NOT treating a

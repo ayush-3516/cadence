@@ -19,6 +19,9 @@ export interface WorkerConfig {
   s3Region: string;
   s3ForcePathStyle: boolean;
   s3PublicBaseUrl: string;
+  resendApiKey: string;
+  emailFromAddress: string;
+  portalBaseUrl: string;
 }
 
 function requireEnv(name: string): string {
@@ -62,5 +65,8 @@ export function loadConfig(): WorkerConfig {
     s3Region: process.env.S3_REGION ?? "auto",
     s3ForcePathStyle: process.env.S3_FORCE_PATH_STYLE !== "false", // default true — correct for MinIO/R2; set to "false" explicitly for real AWS S3 virtual-hosted-style buckets
     s3PublicBaseUrl: requireEnv("S3_PUBLIC_BASE_URL"), // e.g. "https://cdn.example.com" or a bucket's public URL prefix — pdf_url = `${s3PublicBaseUrl}/${key}`
+    resendApiKey: requireEnv("RESEND_API_KEY"),
+    emailFromAddress: requireEnv("EMAIL_FROM_ADDRESS"),
+    portalBaseUrl: requireEnv("PORTAL_BASE_URL"),
   };
 }

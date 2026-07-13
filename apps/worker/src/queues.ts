@@ -6,7 +6,8 @@ import { schema, onchainSchema, type DbClient } from "@cadence/db";
 import { feeRegistryAbi } from "@cadence/shared";
 import type { WorkerConfig } from "./config.js";
 import { findDueSubscriptions } from "./due-query.js";
-import { reconcileDunningState } from "./dunning.js";
+import { reconcileDunningState, reconcileCanceledSubscriptions, reconcileTrialEndingSoon } from "./dunning.js";
+import { processNotificationJob } from "./notifications.js";
 import { acquireChargeLock, releaseChargeLock } from "./charge-lock.js";
 import { createNonceManager, type NonceManager } from "./nonce-manager.js";
 import { submitCharge } from "./charge-submitter.js";
@@ -20,6 +21,7 @@ import type { Redis } from "ioredis";
 export const CHARGE_SCHEDULER_QUEUE_NAME = "charge-scheduler";
 export const CHARGE_QUEUE_NAME = "charge-queue";
 export const WEBHOOK_QUEUE_NAME = "webhook-queue";
+export const NOTIFICATION_QUEUE_NAME = "notification-queue";
 
 export interface ChargeJobData {
   subId: string;
@@ -29,6 +31,12 @@ export interface ChargeJobData {
 
 export interface WebhookJobData {
   deliveryId: string;
+}
+
+export interface NotificationJobData {
+  type: string;
+  customerId: string;
+  data: object;
 }
 
 // BullMQ's Job.validateOptions rejects any custom jobId containing a ":"
@@ -49,6 +57,7 @@ export function createQueues(config: WorkerConfig, db: DbClient, redis: Redis) {
   const chargeSchedulerQueue = new Queue(CHARGE_SCHEDULER_QUEUE_NAME, connection);
   const chargeQueue = new Queue<ChargeJobData>(CHARGE_QUEUE_NAME, connection);
   const webhookQueue = new Queue<WebhookJobData>(WEBHOOK_QUEUE_NAME, connection);
+  const notificationQueue = new Queue<NotificationJobData>(NOTIFICATION_QUEUE_NAME, connection);
 
   const account = privateKeyToAccount(config.relayerPrivateKey);
   const publicClient = createPublicClient({ transport: http(config.rpcUrlHttp) });
@@ -70,10 +79,17 @@ export function createQueues(config: WorkerConfig, db: DbClient, redis: Redis) {
     return nonceManagerPromise;
   }
 
+  async function enqueueNotification(params: { type: string; customerId: string; data: object }): Promise<void> {
+    await notificationQueue.add("send", params);
+  }
+
   async function scheduleDueCharges(): Promise<void> {
-    await reconcileDunningState(db, config.chainId, async (deliveryId) => {
+    const enqueueWebhookDelivery = async (deliveryId: string) => {
       await webhookQueue.add("deliver", { deliveryId }, { jobId: deliveryId });
-    });
+    };
+    await reconcileDunningState(db, config.chainId, enqueueWebhookDelivery, enqueueNotification);
+    await reconcileCanceledSubscriptions(db, config.chainId, enqueueWebhookDelivery, enqueueNotification);
+    await reconcileTrialEndingSoon(db, config.chainId, enqueueWebhookDelivery, enqueueNotification);
     const due = await findDueSubscriptions(db, { chainId: config.chainId, batchSize: 100 });
     for (const sub of due) {
       await chargeQueue.add(
@@ -182,5 +198,13 @@ export function createQueues(config: WorkerConfig, db: DbClient, redis: Redis) {
     return new Worker<WebhookJobData>(WEBHOOK_QUEUE_NAME, processWebhookJob, connection);
   }
 
-  return { chargeSchedulerQueue, chargeQueue, webhookQueue, scheduleDueCharges, startChargeWorker, startWebhookWorker };
+  async function processNotificationJobWrapper(job: Job<NotificationJobData>): Promise<void> {
+    await processNotificationJob(db, { resendApiKey: config.resendApiKey, emailFromAddress: config.emailFromAddress, portalBaseUrl: config.portalBaseUrl }, job.data);
+  }
+
+  function startNotificationWorker(): Worker<NotificationJobData> {
+    return new Worker<NotificationJobData>(NOTIFICATION_QUEUE_NAME, processNotificationJobWrapper, connection);
+  }
+
+  return { chargeSchedulerQueue, chargeQueue, webhookQueue, notificationQueue, scheduleDueCharges, startChargeWorker, startWebhookWorker, startNotificationWorker };
 }
