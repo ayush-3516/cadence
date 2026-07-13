@@ -145,4 +145,72 @@ describe("emitEvent", () => {
     const [row] = await db.select().from(schema.event).where(eq(schema.event.merchantId, merchant.id));
     expect(row.onchainTxHash).toBe("0xabc");
   });
+
+  async function seedCustomer(merchantId: string, address: string, email: string | null) {
+    const [row] = await db.insert(schema.customer).values({ merchantId, address, email: email ?? undefined }).returning();
+    return row;
+  }
+
+  it("enqueues a notification when customerAddress is given, the type is notifiable, and the customer has an email", async () => {
+    const merchant = await seedMerchant();
+    const customer = await seedCustomer(merchant.id, "0x2220000000000000000000000000000000000e", "customer@example.com");
+    const enqueueNotification = vi.fn();
+
+    await emitEvent(
+      db,
+      { merchantId: merchant.id, type: "subscription.payment_failed", data: { onchain_sub_id: "1" }, customerAddress: customer.address },
+      vi.fn(),
+      enqueueNotification,
+    );
+
+    expect(enqueueNotification).toHaveBeenCalledWith({ type: "subscription.payment_failed", customerId: customer.id, data: { onchain_sub_id: "1" } });
+  });
+
+  it("does not enqueue a notification when the customer has no email on file", async () => {
+    const merchant = await seedMerchant();
+    const customer = await seedCustomer(merchant.id, "0x3330000000000000000000000000000000000f", null);
+    const enqueueNotification = vi.fn();
+
+    await emitEvent(
+      db,
+      { merchantId: merchant.id, type: "subscription.payment_failed", data: {}, customerAddress: customer.address },
+      vi.fn(),
+      enqueueNotification,
+    );
+
+    expect(enqueueNotification).not.toHaveBeenCalled();
+  });
+
+  it("does not enqueue a notification for a non-notifiable event type even with a customerAddress and email", async () => {
+    const merchant = await seedMerchant();
+    const customer = await seedCustomer(merchant.id, "0x4440000000000000000000000000000000001a", "customer@example.com");
+    const enqueueNotification = vi.fn();
+
+    await emitEvent(db, { merchantId: merchant.id, type: "subscription.renewed", data: {}, customerAddress: customer.address }, vi.fn(), enqueueNotification);
+
+    expect(enqueueNotification).not.toHaveBeenCalled();
+  });
+
+  it("does not throw when enqueueNotification is omitted, even for a notifiable type with a customerAddress", async () => {
+    const merchant = await seedMerchant();
+    const customer = await seedCustomer(merchant.id, "0x5550000000000000000000000000000000002b", "customer@example.com");
+
+    await expect(
+      emitEvent(db, { merchantId: merchant.id, type: "subscription.payment_failed", data: {}, customerAddress: customer.address }, vi.fn()),
+    ).resolves.not.toThrow();
+  });
+
+  it("does not enqueue a notification when no customer row exists for the given address", async () => {
+    const merchant = await seedMerchant();
+    const enqueueNotification = vi.fn();
+
+    await emitEvent(
+      db,
+      { merchantId: merchant.id, type: "subscription.payment_failed", data: {}, customerAddress: "0x9990000000000000000000000000000000009f" },
+      vi.fn(),
+      enqueueNotification,
+    );
+
+    expect(enqueueNotification).not.toHaveBeenCalled();
+  });
 });
