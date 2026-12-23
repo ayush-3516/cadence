@@ -47,9 +47,9 @@ export function DashboardNav() {
   const pathname = usePathname();
 
   return (
-    <nav className="w-56 shrink-0 border-r border-slate/15 p-4">
-      <div className="font-display text-lg mb-6">Cadence</div>
-      <ul className="flex flex-col gap-1">
+    <nav aria-label="Dashboard" className="shrink-0 border-b border-slate/15 p-4 md:w-56 md:border-b-0 md:border-r">
+      <Link href="/dashboard" className="font-display text-lg inline-block mb-3 md:mb-6">Cadence</Link>
+      <ul className="flex gap-1 overflow-x-auto md:flex-col">
         {NAV_ITEMS.map((item) => {
           const active = isActive(pathname, item.href);
           const classes = active
@@ -57,7 +57,7 @@ export function DashboardNav() {
             : "flex items-center gap-2 rounded-md px-3 py-2 text-sm font-body hover:bg-sapphire/10";
           return (
             <li key={item.href}>
-              <Link href={item.href} className={classes}>
+              <Link href={item.href} aria-current={active ? "page" : undefined} className={`${classes} whitespace-nowrap`}>
                 <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.5" aria-hidden="true">
                   {item.icon}
                 </svg>

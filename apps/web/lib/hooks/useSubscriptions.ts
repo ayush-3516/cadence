@@ -1,5 +1,4 @@
-import { useQuery } from "@tanstack/react-query";
-import { apiFetch } from "../apiFetch.js";
+import { useApiList } from "./useApiList.js";
 
 export interface Subscription {
   id: string;
@@ -8,19 +7,10 @@ export interface Subscription {
   subscriber: string;
   status: string;
   current_period_end: string;
+  period_seconds?: number;
   created_at: string | null;
 }
 
-interface PageEnvelope<T> {
-  data: T[];
-  has_more: boolean;
-  next_cursor: string | null;
-}
-
 export function useSubscriptions() {
-  const query = useQuery({
-    queryKey: ["subscriptions"],
-    queryFn: () => apiFetch("/v1/subscriptions") as Promise<PageEnvelope<Subscription>>,
-  });
-  return { ...query, data: query.data?.data };
+  return useApiList<Subscription>(["subscriptions"], "/v1/subscriptions");
 }

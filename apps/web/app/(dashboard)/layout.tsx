@@ -1,39 +1,29 @@
 "use client";
 
-import { useEffect, useState } from "react";
 import { SignInButton } from "../../components/SignInButton.js";
 import { CreateMerchantPrompt } from "../../components/CreateMerchantPrompt.js";
 import { DashboardNav } from "../../components/DashboardNav.js";
 import { DashboardHeader } from "../../components/DashboardHeader.js";
-import { apiFetch, ApiError } from "../../lib/apiFetch.js";
-
-type AuthState = "checking" | "signed-out" | "no-merchant" | "ready";
+import { ApiError } from "../../lib/apiFetch.js";
+import { useMerchant } from "../../lib/hooks/useMerchant.js";
 
 export default function DashboardLayout({ children }: { children: React.ReactNode }) {
-  const [authState, setAuthState] = useState<AuthState>("checking");
+  const { data: merchant, error, isPending, refetch } = useMerchant();
+  const checkMerchant = () => { void refetch(); };
 
-  async function checkMerchant() {
-    try {
-      await apiFetch("/v1/merchants/me");
-      setAuthState("ready");
-    } catch (err) {
-      if (err instanceof ApiError && err.code === "merchant_not_found") {
-        setAuthState("no-merchant");
-      } else {
-        setAuthState("signed-out");
-      }
-    }
+  if (isPending) {
+    return <div role="status" className="p-8 font-body text-slate">Loading…</div>;
   }
 
-  useEffect(() => {
-    checkMerchant();
-  }, []);
-
-  if (authState === "checking") {
-    return <div className="p-8 font-body text-slate">Loading…</div>;
+  if (error instanceof ApiError && error.code === "merchant_not_found") {
+    return <CreateMerchantPrompt onCreated={checkMerchant} />;
   }
 
-  if (authState === "signed-out") {
+  if (error && !(error instanceof ApiError && error.status === 401)) {
+    return <div className="p-8"><p role="alert" className="mb-4">Could not load your account. Check your connection and try again.</p><button onClick={checkMerchant} className="text-sapphire">Retry</button></div>;
+  }
+
+  if (!merchant || error) {
     return (
       <div className="flex flex-col items-center mt-24 gap-4">
         <h1 className="font-display text-2xl">Sign in to Cadence</h1>
@@ -42,16 +32,12 @@ export default function DashboardLayout({ children }: { children: React.ReactNod
     );
   }
 
-  if (authState === "no-merchant") {
-    return <CreateMerchantPrompt onCreated={() => checkMerchant()} />;
-  }
-
   return (
-    <div className="flex min-h-screen">
+    <div className="flex min-h-screen flex-col md:flex-row">
       <DashboardNav />
-      <div className="flex-1 flex flex-col">
+      <div className="min-w-0 flex-1 flex flex-col">
         <DashboardHeader />
-        <div className="flex-1 p-8">{children}</div>
+        <main id="main-content" className="min-w-0 flex-1 p-4 sm:p-6 lg:p-8">{children}</main>
       </div>
     </div>
   );

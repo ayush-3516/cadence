@@ -4,9 +4,11 @@ import { useAccount } from "wagmi";
 import { ConnectKitButton } from "connectkit";
 import { usePortalInvoices } from "../../../../lib/hooks/usePortalInvoices.js";
 
+import { formatUsdc } from "../../../../lib/format.js";
+
 export default function PortalInvoicesPage() {
   const { address, isConnected } = useAccount();
-  const { data, isLoading, error } = usePortalInvoices(address);
+  const { data, isLoading, error, refetch, hasNextPage, fetchNextPage, isFetchingNextPage } = usePortalInvoices(address);
 
   if (!isConnected) {
     return (
@@ -19,13 +21,13 @@ export default function PortalInvoicesPage() {
   }
 
   if (isLoading) return <p className="font-body text-slate">Loading…</p>;
-  if (error) return <p className="font-body text-signal">Could not load invoices.</p>;
 
   return (
     <div>
       <h1 className="font-display text-2xl mb-6">Invoices</h1>
+      {error && <p role="alert" className="mb-4 text-sm text-signal">Could not load invoices. <button onClick={() => refetch()} className="underline">Retry invoices</button></p>}
       {data?.length === 0 && <p className="font-body text-slate">No invoices yet.</p>}
-      <table className="w-full text-sm font-body">
+      <div className="overflow-x-auto"><table className="w-full text-sm font-body">
         <thead>
           <tr className="text-left text-slate border-b border-paper/15">
             <th className="py-2">Number</th>
@@ -39,7 +41,7 @@ export default function PortalInvoicesPage() {
             <tr key={invoice.id} className="border-b border-paper/10">
               <td className="py-2 font-data">{invoice.number}</td>
               <td className="py-2 font-data tabular-nums">{new Date(invoice.issued_at).toLocaleDateString()}</td>
-              <td className="py-2 font-data tabular-nums">{invoice.amount}</td>
+              <td className="py-2 font-data tabular-nums">{formatUsdc(invoice.amount)} USDC</td>
               <td className="py-2">
                 {invoice.pdf_url ? (
                   <a href={invoice.pdf_url} target="_blank" rel="noreferrer" className="text-sapphire hover:underline text-xs">
@@ -52,7 +54,8 @@ export default function PortalInvoicesPage() {
             </tr>
           ))}
         </tbody>
-      </table>
+      </table></div>
+      {hasNextPage && <button disabled={isFetchingNextPage} onClick={() => fetchNextPage()} className="mt-4 text-sm text-paper underline disabled:opacity-50">{isFetchingNextPage ? "Loading…" : "Load more invoices"}</button>}
     </div>
   );
 }

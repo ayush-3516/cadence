@@ -2,9 +2,7 @@ import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { Test } from "@nestjs/testing";
 import { FastifyAdapter, NestFastifyApplication } from "@nestjs/platform-fastify";
 import request from "supertest";
-import type { DbClient } from "@cadence/db";
 import { AppModule } from "../src/app.module.js";
-import { DB_CLIENT } from "../src/db/db.module.js";
 import { startTestDatabase, stopTestDatabase } from "./setup.js";
 
 describe("GET /v1/health", () => {
@@ -22,11 +20,6 @@ describe("GET /v1/health", () => {
   }, 60_000);
 
   afterAll(async () => {
-    // `DbClient` (NodePgDatabase) doesn't type the `$client` member that
-    // `drizzle()` actually attaches at runtime, so we narrow just enough to
-    // close the underlying pg Pool before tearing down the container.
-    const db = app.get<DbClient & { $client: { end(): Promise<void> } }>(DB_CLIENT);
-    await db.$client.end();
     await app.close();
     await stopTestDatabase();
   });

@@ -53,7 +53,7 @@ describe("SubscribePage", () => {
     render(<SubscribePage />);
 
     expect(screen.getByText(/pro plan/i)).toBeDefined();
-    expect(screen.getByText(/20000000/)).toBeDefined();
+    expect(screen.getByText("$20.00 USDC / 30 days")).toBeDefined();
     expect(screen.queryByText(/connect wallet/i)).toBeNull();
   });
 

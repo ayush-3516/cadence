@@ -50,7 +50,30 @@ describe("apiFetch", () => {
     );
     vi.stubGlobal("fetch", fetchMock);
 
-    await expect(apiFetch("/v1/merchants/me")).rejects.toMatchObject({ code: "merchant_not_found", status: 400 });
-    await expect(apiFetch("/v1/merchants/me")).rejects.toBeInstanceOf(ApiError);
+    const request = apiFetch("/v1/merchants/me");
+    await expect(request).rejects.toMatchObject({ code: "merchant_not_found", status: 400 });
+    await expect(request).rejects.toBeInstanceOf(ApiError);
+  });
+
+  it("reports a non-JSON gateway failure as an ApiError", async () => {
+    vi.stubGlobal("fetch", vi.fn().mockResolvedValue(new Response("<h1>Bad Gateway</h1>", { status: 502 })));
+    await expect(apiFetch("/v1/merchants/me")).rejects.toMatchObject({ name: "ApiError", status: 502, code: "unknown_error" });
+  });
+
+  it("reports malformed successful responses and accepts empty responses", async () => {
+    vi.stubGlobal("fetch", vi.fn()
+      .mockResolvedValueOnce(new Response("invalid json", { status: 200 }))
+      .mockResolvedValueOnce(new Response(null, { status: 204 })));
+    await expect(apiFetch("/v1/merchants/me")).rejects.toMatchObject({ code: "invalid_response" });
+    await expect(apiFetch("/v1/auth/logout", { method: "POST" })).resolves.toBeUndefined();
+  });
+
+  it("preserves headers supplied as a Headers object", async () => {
+    const fetchMock = vi.fn().mockResolvedValue(new Response("{}"));
+    vi.stubGlobal("fetch", fetchMock);
+    await apiFetch("/v1/example", { method: "POST", body: "text", headers: new Headers({ "Content-Type": "text/plain", "X-Request-Id": "request-1" }) });
+    const headers = new Headers(fetchMock.mock.calls[0][1].headers);
+    expect(headers.get("Content-Type")).toBe("text/plain");
+    expect(headers.get("X-Request-Id")).toBe("request-1");
   });
 });

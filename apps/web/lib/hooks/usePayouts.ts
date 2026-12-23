@@ -1,5 +1,4 @@
-import { useQuery } from "@tanstack/react-query";
-import { apiFetch } from "../apiFetch.js";
+import { useApiList } from "./useApiList.js";
 
 export interface Payout {
   id: string;
@@ -12,16 +11,6 @@ export interface Payout {
   distributed_at: string;
 }
 
-interface PageEnvelope<T> {
-  data: T[];
-  has_more: boolean;
-  next_cursor: string | null;
-}
-
 export function usePayouts() {
-  const query = useQuery({
-    queryKey: ["payouts"],
-    queryFn: () => apiFetch("/v1/payouts") as Promise<PageEnvelope<Payout>>,
-  });
-  return { ...query, data: query.data?.data };
+  return useApiList<Payout>(["payouts"], "/v1/payouts");
 }

@@ -1,16 +1,18 @@
 "use client";
 
 import { usePayouts } from "../../../../lib/hooks/usePayouts.js";
-import { Skeleton, EmptyState, formatCurrency } from "@cadence/ui";
+import { Skeleton, EmptyState } from "@cadence/ui";
+
+import { formatUsdc } from "../../../../lib/format.js";
 
 export default function PayoutsPage() {
-  const { data, isLoading, error } = usePayouts();
+  const { data, isLoading, error, refetch, hasNextPage, fetchNextPage, isFetchingNextPage } = usePayouts();
 
-  if (error) return <p className="font-body text-signal">Could not load payouts.</p>;
 
   return (
     <div>
       <h1 className="font-display text-2xl mb-6">Payouts</h1>
+      {error && <p role="alert" className="mb-4 text-sm text-slate">Could not load payouts. <button onClick={() => refetch()} className="text-sapphire">Retry payouts</button></p>}
       {isLoading ? (
         <div className="flex flex-col gap-2">
           <Skeleton height="h-10" />
@@ -20,7 +22,7 @@ export default function PayoutsPage() {
       ) : data && data.length === 0 ? (
         <EmptyState heading="No payouts yet" description="Payouts appear here once your recipients receive their first distribution." />
       ) : (
-        <table className="w-full text-sm font-body">
+        <div className="overflow-x-auto"><table className="w-full text-sm font-body">
           <thead>
             <tr className="text-left text-slate border-b border-slate/15">
               <th className="py-2">Recipient</th>
@@ -35,7 +37,7 @@ export default function PayoutsPage() {
               <tr key={payout.id} className="border-b border-slate/10">
                 <td className="py-2 font-data">{payout.recipient}</td>
                 <td className="py-2 font-data">{payout.token}</td>
-                <td className="py-2 font-data tabular-nums">{formatCurrency(payout.amount)}</td>
+                <td className="py-2 font-data tabular-nums">{formatUsdc(payout.amount)}</td>
                 <td className="py-2 font-data tabular-nums">{new Date(payout.distributed_at).toLocaleDateString()}</td>
                 <td className="py-2 font-data">
                   {payout.tx_hash ? (
@@ -49,8 +51,9 @@ export default function PayoutsPage() {
               </tr>
             ))}
           </tbody>
-        </table>
+        </table></div>
       )}
+      {hasNextPage && <button disabled={isFetchingNextPage} onClick={() => fetchNextPage()} className="mt-4 text-sm text-sapphire disabled:opacity-50">{isFetchingNextPage ? "Loading…" : "Load more payouts"}</button>}
     </div>
   );
 }

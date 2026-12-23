@@ -1,5 +1,4 @@
-import { useQuery } from "@tanstack/react-query";
-import { apiFetch } from "../apiFetch.js";
+import { useApiList } from "./useApiList.js";
 
 export interface Plan {
   onchain_plan_id: string;
@@ -17,16 +16,6 @@ export interface Plan {
   livemode: boolean;
 }
 
-interface PageEnvelope<T> {
-  data: T[];
-  has_more: boolean;
-  next_cursor: string | null;
-}
-
 export function usePlans() {
-  const query = useQuery({
-    queryKey: ["plans"],
-    queryFn: () => apiFetch("/v1/plans") as Promise<PageEnvelope<Plan>>,
-  });
-  return { ...query, data: query.data?.data };
+  return useApiList<Plan>(["plans"], "/v1/plans");
 }

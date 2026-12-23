@@ -5,13 +5,13 @@ import { useSubscriptions } from "../../../../lib/hooks/useSubscriptions.js";
 import { StatusBadge, CadencePulse, Skeleton, EmptyState } from "@cadence/ui";
 
 export default function SubscriptionsPage() {
-  const { data, isLoading, error } = useSubscriptions();
+  const { data, isLoading, error, refetch, hasNextPage, fetchNextPage, isFetchingNextPage } = useSubscriptions();
 
-  if (error) return <p className="font-body text-signal">Could not load subscriptions.</p>;
 
   return (
     <div>
       <h1 className="font-display text-2xl mb-6">Subscriptions</h1>
+      {error && <p role="alert" className="mb-4 text-sm text-slate">Could not load subscriptions. <button onClick={() => refetch()} className="text-sapphire">Retry subscriptions</button></p>}
       {isLoading ? (
         <div className="flex flex-col gap-2">
           <Skeleton height="h-10" />
@@ -21,7 +21,7 @@ export default function SubscriptionsPage() {
       ) : data && data.length === 0 ? (
         <EmptyState heading="No subscriptions yet" description="Subscriptions appear here once a customer subscribes to one of your plans." />
       ) : (
-        <table className="w-full text-sm font-body">
+        <div className="overflow-x-auto"><table className="w-full text-sm font-body">
           <thead>
             <tr className="text-left text-slate border-b border-slate/15">
               <th className="py-2">Subscriber</th>
@@ -39,17 +39,14 @@ export default function SubscriptionsPage() {
                 </td>
                 <td className="py-2"><StatusBadge status={sub.status} /></td>
                 <td className="py-2 w-40">
-                  {/* GET /v1/subscriptions has no per-plan period_seconds (only the detail
-                      endpoint does), so this hardcodes a 30-day period rather than fetching
-                      each row's plan separately (would be N+1). The detail page uses the
-                      real plan.period_seconds value. */}
-                  <CadencePulse periodSeconds={30 * 86400} currentPeriodEnd={sub.current_period_end} />
+                  {sub.period_seconds ? <CadencePulse periodSeconds={sub.period_seconds} currentPeriodEnd={sub.current_period_end} /> : <span className="text-slate">—</span>}
                 </td>
               </tr>
             ))}
           </tbody>
-        </table>
+        </table></div>
       )}
+      {hasNextPage && <button disabled={isFetchingNextPage} onClick={() => fetchNextPage()} className="mt-4 text-sm text-sapphire disabled:opacity-50">{isFetchingNextPage ? "Loading…" : "Load more subscriptions"}</button>}
     </div>
   );
 }

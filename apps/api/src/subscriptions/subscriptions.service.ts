@@ -12,6 +12,7 @@ export interface SubscriptionSummary {
   subscriber: string;
   status: string;
   current_period_end: string;
+  period_seconds: number;
   created_at: string | null;
 }
 
@@ -38,7 +39,7 @@ export interface SubscriptionDetail extends SubscriptionSummary {
   charges: ChargeSummary[];
 }
 
-function toSummary(row: typeof onchainSchema.onchainSubscription.$inferSelect): SubscriptionSummary {
+function toSummary(row: typeof onchainSchema.onchainSubscription.$inferSelect, periodSeconds: bigint): SubscriptionSummary {
   return {
     id: row.onchainSubId,
     onchain_sub_id: row.onchainSubId,
@@ -46,6 +47,7 @@ function toSummary(row: typeof onchainSchema.onchainSubscription.$inferSelect): 
     subscriber: row.subscriberAddress,
     status: row.status,
     current_period_end: row.currentPeriodEnd.toISOString(),
+    period_seconds: Number(periodSeconds),
     created_at: row.createdAt ? row.createdAt.toISOString() : null,
   };
 }
@@ -93,7 +95,7 @@ export class SubscriptionsService {
       .orderBy(asc(onchainSchema.onchainSubscription.onchainSubId))
       .limit(params.limit + 1);
 
-    return rows.map((row) => toSummary(row.onchain_subscription));
+    return rows.map((row) => toSummary(row.onchain_subscription, row.onchain_plan.periodSeconds));
   }
 
   async getByOnchainId(callerOwnerAddress: string, onchainSubId: string): Promise<SubscriptionDetail> {
@@ -146,7 +148,7 @@ export class SubscriptionsService {
       .orderBy(desc(onchainSchema.onchainCharge.chargedAt));
 
     return {
-      ...toSummary(sub),
+      ...toSummary(sub, plan.periodSeconds),
       plan: {
         onchain_plan_id: plan.onchainPlanId,
         name: meta?.name ?? null,

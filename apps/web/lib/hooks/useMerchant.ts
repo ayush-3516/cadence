@@ -1,5 +1,5 @@
 import { useQuery } from "@tanstack/react-query";
-import { apiFetch } from "../apiFetch.js";
+import { apiFetch, ApiError } from "../apiFetch.js";
 
 export interface Merchant {
   id: string;
@@ -11,6 +11,7 @@ export interface Merchant {
 export function useMerchant() {
   return useQuery({
     queryKey: ["merchant"],
-    queryFn: () => apiFetch("/v1/merchants/me") as Promise<Merchant>,
+    queryFn: ({ signal }) => apiFetch("/v1/merchants/me", { signal }) as Promise<Merchant | null>,
+    retry: (failures, error) => !(error instanceof ApiError && (error.status === 401 || error.code === "merchant_not_found")) && failures < 2,
   });
 }

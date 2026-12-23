@@ -61,12 +61,13 @@ describe("Subscriptions", () => {
 
   afterAll(async () => {
     await app.close();
+    await db.$client.end();
     await stopTestDatabase();
   });
 
   it("lists only the calling merchant's subscriptions", async () => {
     const { cookie, ownerAddress } = await signInAndCreateMerchant(server);
-    const ownPlan = await seedOnchainPlan(db, { merchantAddress: ownerAddress });
+    const ownPlan = await seedOnchainPlan(db, { merchantAddress: ownerAddress, periodSeconds: 604800n });
     const otherPlan = await seedOnchainPlan(db, { merchantAddress: "0x6666666666666666666666666666666666666e" });
     await seedOnchainSubscription(db, { onchainPlanId: ownPlan.onchainPlanId, subscriberAddress: "0x1111111111111111111111111111111111111f" });
     await seedOnchainSubscription(db, { onchainPlanId: otherPlan.onchainPlanId });
@@ -75,6 +76,7 @@ describe("Subscriptions", () => {
     expect(response.status).toBe(200);
     expect(response.body.data).toHaveLength(1);
     expect(response.body.data[0].subscriber).toBe("0x1111111111111111111111111111111111111f");
+    expect(response.body.data[0].period_seconds).toBe(604800);
   });
 
   it("filters subscriptions by status", async () => {

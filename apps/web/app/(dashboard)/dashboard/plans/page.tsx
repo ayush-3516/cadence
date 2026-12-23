@@ -2,12 +2,13 @@
 
 import Link from "next/link";
 import { usePlans } from "../../../../lib/hooks/usePlans.js";
-import { StatusBadge, Skeleton, EmptyState, formatCurrency } from "@cadence/ui";
+import { StatusBadge, Skeleton, EmptyState } from "@cadence/ui";
+
+import { formatUsdc, formatPeriod } from "../../../../lib/format.js";
 
 export default function PlansPage() {
-  const { data, isLoading, error } = usePlans();
+  const { data, isLoading, error, refetch, hasNextPage, fetchNextPage, isFetchingNextPage } = usePlans();
 
-  if (error) return <p className="font-body text-signal">Could not load plans.</p>;
 
   return (
     <div>
@@ -19,6 +20,7 @@ export default function PlansPage() {
           </Link>
         )}
       </div>
+      {error && <p role="alert" className="mb-4 text-sm text-slate">Could not load plans. <button onClick={() => refetch()} className="text-sapphire">Retry plans</button></p>}
       {isLoading ? (
         <div className="flex flex-col gap-2">
           <Skeleton height="h-10" />
@@ -32,7 +34,7 @@ export default function PlansPage() {
           action={{ label: "New Plan", href: "/dashboard/plans/new" }}
         />
       ) : (
-        <table className="w-full text-sm font-body">
+        <div className="overflow-x-auto"><table className="w-full text-sm font-body">
           <thead>
             <tr className="text-left text-slate border-b border-slate/15">
               <th className="py-2">Name</th>
@@ -45,14 +47,15 @@ export default function PlansPage() {
             {data?.map((plan) => (
               <tr key={plan.onchain_plan_id} className="border-b border-slate/10">
                 <td className="py-2">{plan.name ?? "Untitled plan"}</td>
-                <td className="py-2 font-data tabular-nums">{formatCurrency(plan.amount)} {plan.token}</td>
-                <td className="py-2 font-data tabular-nums">{Math.round(plan.period_seconds / 86400)}d</td>
+                <td className="py-2 font-data tabular-nums">{formatUsdc(plan.amount)} USDC</td>
+                <td className="py-2 font-data tabular-nums">{formatPeriod(plan.period_seconds)}</td>
                 <td className="py-2"><StatusBadge status={plan.active ? "active" : "canceled"} /></td>
               </tr>
             ))}
           </tbody>
-        </table>
+        </table></div>
       )}
+      {hasNextPage && <button disabled={isFetchingNextPage} onClick={() => fetchNextPage()} className="mt-4 text-sm text-sapphire disabled:opacity-50">{isFetchingNextPage ? "Loading…" : "Load more plans"}</button>}
     </div>
   );
 }

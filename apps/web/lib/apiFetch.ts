@@ -20,14 +20,26 @@ export async function apiFetch(path: string, options: RequestInit = {}): Promise
   // Only claim a JSON body when one exists — Fastify rejects
   // `Content-Type: application/json` with an empty body
   // (FST_ERR_CTP_EMPTY_JSON_BODY), e.g. on POST /v1/auth/nonce.
+  const headers = new Headers(options.headers);
+  if (options.body != null && !headers.has("Content-Type")) headers.set("Content-Type", "application/json");
   const response = await fetch(`${BASE_URL}${path}`, {
     ...options,
     credentials: "include",
-    headers: { ...(options.body != null ? { "Content-Type": "application/json" } : {}), ...options.headers },
+    headers,
   });
 
-  const text = await response.clone().text();
-  const parsed: unknown = text.length > 0 ? JSON.parse(text) : undefined;
+  const text = await response.text();
+  let parsed: unknown;
+  try {
+    parsed = text.trim().length > 0 ? JSON.parse(text) : undefined;
+  } catch {
+    throw new ApiError({
+      type: "api_error",
+      code: response.ok ? "invalid_response" : "unknown_error",
+      message: response.ok ? "The server returned an invalid response. Try again." : `Request failed with status ${response.status}`,
+      status: response.status,
+    });
+  }
 
   if (!response.ok) {
     if (typeof parsed === "object" && parsed !== null && "error" in parsed) {

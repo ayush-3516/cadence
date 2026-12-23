@@ -1,4 +1,4 @@
-import { Global, Module } from "@nestjs/common";
+import { Global, Inject, Module, type OnApplicationShutdown } from "@nestjs/common";
 import { ConfigService } from "@nestjs/config";
 import { createDbClient, type DbClient } from "@cadence/db";
 
@@ -18,4 +18,10 @@ export const DB_CLIENT = Symbol("DB_CLIENT");
   ],
   exports: [DB_CLIENT],
 })
-export class DbModule {}
+export class DbModule implements OnApplicationShutdown {
+  constructor(@Inject(DB_CLIENT) private readonly db: DbClient) {}
+
+  async onApplicationShutdown(): Promise<void> {
+    await this.db.$client.end();
+  }
+}

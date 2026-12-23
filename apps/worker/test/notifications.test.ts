@@ -1,4 +1,4 @@
-import { afterAll, afterEach, beforeAll, describe, expect, it } from "vitest";
+import { afterAll, afterEach, beforeAll, describe, expect, it, vi } from "vitest";
 import { PostgreSqlContainer, StartedPostgreSqlContainer } from "@testcontainers/postgresql";
 import { execSync } from "node:child_process";
 import path from "node:path";
@@ -67,6 +67,7 @@ describe("processNotificationJob", () => {
   }, 60_000);
 
   afterEach(() => {
+    vi.restoreAllMocks();
     receivedRequests = [];
     responseStatus = 200;
   });
@@ -123,11 +124,22 @@ describe("processNotificationJob", () => {
   });
 
   it("does not throw when the provider responds with a non-2xx status", async () => {
+    const log = vi.spyOn(console, "error").mockImplementation(() => {});
     responseStatus = 500;
     const customer = await seedCustomer("recipient3@example.com");
 
     await expect(
       processNotificationJob(db, { ...testConfig, resendApiUrl: `http://127.0.0.1:${serverPort}` }, { type: "subscription.payment_failed", customerId: customer.id, data: { onchain_sub_id: "1" } }),
     ).resolves.not.toThrow();
+    expect(log).toHaveBeenCalledWith(expect.stringContaining("status=500"));
+  });
+
+  it("logs network failures without retrying or throwing", async () => {
+    const customer = await seedCustomer("network@example.com");
+    const log = vi.spyOn(console, "error").mockImplementation(() => {});
+    const send = vi.spyOn(globalThis, "fetch").mockRejectedValueOnce(new Error("Network unavailable"));
+    await expect(processNotificationJob(db, testConfig, { type: "subscription.canceled", customerId: customer.id, data: {} })).resolves.not.toThrow();
+    expect(send).toHaveBeenCalledOnce();
+    expect(log).toHaveBeenCalledWith(expect.stringContaining(`customerId=${customer.id}`), expect.any(Error));
   });
 });

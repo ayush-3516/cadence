@@ -45,17 +45,20 @@ export async function processNotificationJob(
   if (!template) return; // unknown type — defensive; should never happen given NOTIFIABLE_EVENT_TYPES gates enqueue
 
   try {
-    await fetch(config.resendApiUrl ?? "https://api.resend.com/emails", {
+    const response = await fetch(config.resendApiUrl ?? "https://api.resend.com/emails", {
       method: "POST",
       headers: { Authorization: `Bearer ${config.resendApiKey}`, "Content-Type": "application/json" },
       body: JSON.stringify({ from: config.emailFromAddress, to: customer.email, subject: template.subject, html: template.html }),
       signal: AbortSignal.timeout(10_000),
     });
+    if (!response.ok) {
+      console.error(`notification send rejected for customerId=${job.customerId} type=${job.type} status=${response.status}`);
+    }
+    // The body is unused; release it without buffering provider data.
+    await response.body?.cancel();
   } catch (err) {
     // Fire-and-forget by design (PRD D.2: "low priority; non-blocking") -- unlike
     // webhook-queue, a failed send here is not retried at the application level.
     console.error(`notification send failed for customerId=${job.customerId} type=${job.type}:`, err);
   }
-  // A non-2xx response is not inspected either, for the same reason -- there is
-  // no delivery-tracking table for notifications (unlike webhook_delivery).
 }

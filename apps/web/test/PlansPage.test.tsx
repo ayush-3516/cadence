@@ -31,7 +31,7 @@ describe("PlansPage", () => {
     const fetchMock = vi.fn().mockResolvedValue(
       new Response(
         JSON.stringify({
-          data: [{ onchain_plan_id: "1", name: "Pro", amount: "1234.567890", token: "USDC", period_seconds: 2592000, active: true }],
+          data: [{ onchain_plan_id: "1", name: "Pro", amount: "1234567890", token: "USDC", period_seconds: 2592000, active: true }],
           has_more: false,
           next_cursor: null,
         }),

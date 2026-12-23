@@ -1,4 +1,4 @@
-import { afterAll, beforeAll, describe, expect, it } from "vitest";
+import { afterAll, beforeAll, describe, expect, it, vi } from "vitest";
 import { Test } from "@nestjs/testing";
 import { FastifyAdapter, NestFastifyApplication } from "@nestjs/platform-fastify";
 import request from "supertest";
@@ -12,6 +12,15 @@ import type { INestApplication } from "@nestjs/common";
 import { AppModule } from "../src/app.module.js";
 import { PREPARE_RPC_CLIENT } from "../src/prepare/rpc-client.module.js";
 import { startTestDatabase, stopTestDatabase, seedOnchainPlan } from "./setup.js";
+
+// Calldata tests use a stable deployment fixture; config loading is tested separately.
+vi.mock("../src/config/prepare-config.js", () => ({
+  loadPrepareConfig: () => ({
+    chainId: 84532,
+    rpcUrlHttp: "http://127.0.0.1:1",
+    subscriptionManagerAddress: "0xDc64a140Aa3E981100a9becA4E685f962f0cF6C9",
+  }),
+}));
 
 type Server = ReturnType<ReturnType<NestFastifyApplication["getHttpAdapter"]>["getInstance"]>["server"];
 
@@ -84,6 +93,7 @@ describe("Prepare", () => {
 
   afterAll(async () => {
     await app.close();
+    await db.$client.end();
     await stopTestDatabase();
   });
 

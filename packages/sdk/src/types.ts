@@ -45,6 +45,8 @@ export interface Subscription {
   subscriber: string;
   status: string;
   current_period_end: string;
+  /** Billing interval when returned by the merchant subscription endpoints. */
+  period_seconds?: number;
   created_at: string | null;
 }
 

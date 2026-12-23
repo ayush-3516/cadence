@@ -1,29 +1,25 @@
 "use client";
 
 import { useState } from "react";
-import { useRouter } from "next/navigation";
-import { useDisconnect } from "wagmi";
 import { StatusBadge, Card } from "@cadence/ui";
 import { useMerchant } from "../../../../lib/hooks/useMerchant.js";
-import { apiFetch } from "../../../../lib/apiFetch.js";
+import { useSignOut } from "../../../../lib/hooks/useSignOut.js";
 
 export default function SettingsPage() {
   const { data: merchant } = useMerchant();
-  const { disconnect } = useDisconnect();
-  const router = useRouter();
+  const { signOut, isPending, error } = useSignOut();
   const [copied, setCopied] = useState(false);
+  const [copyError, setCopyError] = useState<string | null>(null);
 
-  async function handleDisconnect() {
-    await apiFetch("/v1/auth/logout", { method: "POST" });
-    disconnect();
-    router.push("/dashboard");
-  }
-
-  function handleCopy() {
+  async function handleCopy() {
     if (!merchant) return;
-    navigator.clipboard.writeText(merchant.ownerAddress);
-    setCopied(true);
-    setTimeout(() => setCopied(false), 2000);
+    setCopyError(null);
+    try {
+      await navigator.clipboard.writeText(merchant.ownerAddress);
+      setCopied(true);
+    } catch {
+      setCopyError("Could not copy. Select and copy the wallet address.");
+    }
   }
 
   if (!merchant) return null;
@@ -39,7 +35,7 @@ export default function SettingsPage() {
         <div>
           <div className="text-xs text-slate font-body">Wallet address</div>
           <div className="flex items-center gap-2">
-            <span className="font-data text-sm">{merchant.ownerAddress}</span>
+            <span className="min-w-0 break-all font-data text-sm">{merchant.ownerAddress}</span>
             <button type="button" onClick={handleCopy} className="text-xs text-sapphire font-body">
               {copied ? "Copied" : "Copy"}
             </button>
@@ -51,11 +47,13 @@ export default function SettingsPage() {
         </div>
         <button
           type="button"
-          onClick={handleDisconnect}
+          onClick={signOut}
+          disabled={isPending}
           className="self-start rounded-md border border-slate/25 px-4 py-2 font-body text-sm"
         >
-          Disconnect
+          {isPending ? "Disconnecting…" : "Disconnect"}
         </button>
+        {(error || copyError) && <p role="alert" className="text-sm text-slate">{error || copyError}</p>}
       </Card>
     </div>
   );

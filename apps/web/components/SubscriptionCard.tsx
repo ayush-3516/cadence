@@ -25,14 +25,7 @@ export function SubscriptionCard({ subscription, account }: SubscriptionCardProp
         <span className="font-data text-sm">{plan?.name ?? `Subscription #${subscription.onchain_sub_id}`}</span>
         <StatusBadge status={subscription.status} />
       </div>
-      {/* GET /v1/customers/:address/subscriptions has no per-plan period_seconds (only the
-          secret-key-only detail endpoint does), so this hardcodes a 30-day period rather
-          than trusting the fetched plan's real period_seconds for the pulse specifically —
-          the plan fetch here is only for token/amount/name, and using its real
-          period_seconds too would be a reasonable future improvement, but this task's own
-          scope is just the balance-warning wiring, so the pulse keeps the pre-existing
-          hardcoded-30-day convention from the dashboard phase unchanged. */}
-      <CadencePulse periodSeconds={30 * 86400} currentPeriodEnd={subscription.current_period_end} />
+      {plan && <CadencePulse periodSeconds={plan.period_seconds} currentPeriodEnd={subscription.current_period_end} />}
       {plan && <BalanceWarning balance={balance} required={plan.amount} />}
     </Link>
   );

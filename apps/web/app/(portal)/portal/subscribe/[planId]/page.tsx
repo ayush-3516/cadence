@@ -7,6 +7,8 @@ import { ConnectKitButton } from "connectkit";
 import { usePortalPlan } from "../../../../../lib/hooks/usePortalPlan.js";
 import { useSubscribeSubmit, type SubscribeStatus } from "../../../../../lib/hooks/useSubscribeSubmit.js";
 
+import { formatUsdc, formatPeriod } from "../../../../../lib/format.js";
+
 const STATUS_MESSAGE: Record<Exclude<SubscribeStatus, "idle" | "error" | "done">, string> = {
   preparing: "Preparing…",
   signing: "Sign in your wallet…",
@@ -45,7 +47,7 @@ export default function SubscribePage() {
     <div className="flex flex-col gap-6 max-w-xl">
       <h1 className="font-display text-2xl">{plan.name ?? "Subscribe"}</h1>
       <div className="font-data tabular-nums text-sm">
-        {plan.amount} {plan.token} / {plan.period_seconds}s
+        {formatUsdc(plan.amount)} USDC / {formatPeriod(plan.period_seconds)}
       </div>
 
       {showConnect && !isConnected && <ConnectKitButton />}

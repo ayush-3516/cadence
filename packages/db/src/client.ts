@@ -5,7 +5,7 @@ import * as onchainSchema from "./onchain-schema.js";
 
 const schema = { ...appSchema, ...onchainSchema };
 
-export type DbClient = NodePgDatabase<typeof schema>;
+export type DbClient = NodePgDatabase<typeof schema> & { $client: Pool };
 
 export function createDbClient(connectionString: string): DbClient {
   const pool = new Pool({ connectionString });

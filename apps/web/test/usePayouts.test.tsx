@@ -38,7 +38,7 @@ describe("usePayouts", () => {
     const { result } = renderHook(() => usePayouts(), { wrapper });
 
     await waitFor(() => expect(result.current.data).toBeDefined());
-    expect(apiFetch).toHaveBeenCalledWith("/v1/payouts");
+    expect(apiFetch).toHaveBeenCalledWith("/v1/payouts", { signal: expect.any(AbortSignal) });
     expect(result.current.data).toHaveLength(1);
     expect(result.current.data![0].recipient).toBe("0x2220000000000000000000000000000000000e");
   });

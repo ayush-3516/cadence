@@ -20,6 +20,11 @@ body {
   font-family: var(--font-body);
 }
 
+:focus-visible {
+  outline: 2px solid var(--color-sapphire);
+  outline-offset: 3px;
+}
+
 /* Marketing page (/) commits to a dark ground for its entire single-page scope,
    matching the portal's dark-default rather than the dashboard's light-default —
    per the Phase 1m design spec's validated hero mockup. Scoped to a class the

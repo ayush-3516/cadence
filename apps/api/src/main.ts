@@ -7,6 +7,7 @@ import { AppModule } from "./app.module.js";
 
 async function bootstrap() {
   const app = await NestFactory.create<NestFastifyApplication>(AppModule, new FastifyAdapter());
+  app.enableShutdownHooks();
   await app.register(fastifyCookie, { secret: process.env.JWT_SECRET ?? "dev-only-secret" });
 
   const corsOrigins = (process.env.CORS_ORIGINS ?? "http://localhost:3001").split(",");

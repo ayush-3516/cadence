@@ -4,6 +4,8 @@ import { useParams } from "next/navigation";
 import { useSubscription } from "../../../../../lib/hooks/useSubscription.js";
 import { StatusBadge, CadencePulse } from "@cadence/ui";
 
+import { formatUsdc } from "../../../../../lib/format.js";
+
 export default function SubscriptionDetailPage() {
   const params = useParams<{ id: string }>();
   const { data, isLoading, error } = useSubscription(params.id);
@@ -36,7 +38,7 @@ export default function SubscriptionDetailPage() {
           {data.charges.map((charge) => (
             <tr key={charge.id} className="border-b border-slate/10">
               <td className="py-2 font-data tabular-nums">{new Date(charge.charged_at).toLocaleDateString()}</td>
-              <td className="py-2 font-data tabular-nums">{charge.amount}</td>
+              <td className="py-2 font-data tabular-nums">{charge.amount === null ? "—" : formatUsdc(charge.amount)}</td>
               <td className="py-2"><StatusBadge status={charge.status} /></td>
               <td className="py-2 font-data text-xs truncate max-w-32">{charge.tx_hash}</td>
             </tr>

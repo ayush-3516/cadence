@@ -52,6 +52,7 @@ describe("Analytics", () => {
 
   afterAll(async () => {
     await app.close();
+    await db.$client.end();
     await stopTestDatabase();
   });
 

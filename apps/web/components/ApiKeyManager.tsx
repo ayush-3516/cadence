@@ -2,6 +2,7 @@
 
 import { useState } from "react";
 import type { ApiKey } from "../lib/hooks/useApiKeys.js";
+import { SecretReveal } from "./SecretReveal.js";
 
 export interface ApiKeyManagerProps {
   apiKeys: ApiKey[];
@@ -11,27 +12,49 @@ export interface ApiKeyManagerProps {
 
 export function ApiKeyManager({ apiKeys, createKey, revokeKey }: ApiKeyManagerProps) {
   const [revealedKey, setRevealedKey] = useState<string | null>(null);
+  const [pending, setPending] = useState<string | null>(null);
+  const [error, setError] = useState<string | null>(null);
 
   async function handleCreate(type: "secret" | "publishable") {
-    const result = await createKey(type);
-    setRevealedKey(result.key);
+    if (pending) return;
+    setPending(type);
+    setError(null);
+    try {
+      const result = await createKey(type);
+      setRevealedKey(result.key);
+    } catch (err) {
+      setError(err instanceof Error ? err.message : "Could not create key. Try again.");
+    } finally {
+      setPending(null);
+    }
+  }
+
+  async function handleRevoke(id: string) {
+    if (pending) return;
+    setPending(id);
+    setError(null);
+    try {
+      await revokeKey(id);
+    } catch (err) {
+      setError(err instanceof Error ? err.message : "Could not revoke key. Try again.");
+    } finally {
+      setPending(null);
+    }
   }
 
   return (
     <div>
-      <div className="flex gap-2 mb-4">
-        <button onClick={() => handleCreate("secret")} className="rounded-md bg-sapphire px-3 py-1.5 text-paper text-sm font-body">
+      <div className="flex flex-wrap gap-2 mb-4">
+        <button disabled={!!pending || !!revealedKey} onClick={() => handleCreate("secret")} className="rounded-md bg-sapphire px-3 py-1.5 text-paper text-sm font-body disabled:opacity-50">
           Create secret key
         </button>
-        <button onClick={() => handleCreate("publishable")} className="rounded-md border border-sapphire px-3 py-1.5 text-sapphire text-sm font-body">
+        <button disabled={!!pending || !!revealedKey} onClick={() => handleCreate("publishable")} className="rounded-md border border-sapphire px-3 py-1.5 text-sapphire text-sm font-body disabled:opacity-50">
           Create publishable key
         </button>
       </div>
+      {error && <p role="alert" className="mb-3 text-sm text-slate">{error}</p>}
       {revealedKey && (
-        <div className="mb-4 p-3 rounded-md bg-signal/10 border border-signal/30">
-          <p className="text-xs font-body text-slate mb-1">Copy this key now — it won't be shown again.</p>
-          <code className="font-data text-sm break-all">{revealedKey}</code>
-        </div>
+        <SecretReveal key={revealedKey} label="API key" value={revealedKey} onDismiss={() => setRevealedKey(null)} />
       )}
       <table className="w-full text-sm font-body">
         <thead>
@@ -47,12 +70,13 @@ export function ApiKeyManager({ apiKeys, createKey, revokeKey }: ApiKeyManagerPr
               <td className="py-2 font-data">{key.prefix}</td>
               <td className="py-2">{key.type}</td>
               <td className="py-2">
-                <button onClick={() => revokeKey(key.id)} className="text-signal text-xs">
-                  Revoke
+                <button disabled={!!pending} onClick={() => handleRevoke(key.id)} aria-label={`Revoke ${key.prefix}`} className="text-signal text-xs disabled:opacity-50">
+                  {pending === key.id ? "Revoking…" : "Revoke"}
                 </button>
               </td>
             </tr>
           ))}
+          {apiKeys.length === 0 && <tr><td colSpan={3} className="py-4 text-slate">No API keys yet. Create a key to connect your application.</td></tr>}
         </tbody>
       </table>
     </div>

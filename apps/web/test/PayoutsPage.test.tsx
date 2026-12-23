@@ -27,7 +27,7 @@ describe("PayoutsPage", () => {
   it("renders formatted currency amounts for existing payouts", async () => {
     const fetchMock = vi.fn().mockResolvedValue(
       new Response(
-        JSON.stringify({ data: [{ id: "p1", recipient: "0xabc", token: "USDC", amount: "500.123456", distributed_at: "2026-07-01T00:00:00Z", tx_hash: null, split_address: "0x123", usd_value: null }], has_more: false, next_cursor: null }),
+        JSON.stringify({ data: [{ id: "p1", recipient: "0xabc", token: "USDC", amount: "500123456", distributed_at: "2026-07-01T00:00:00Z", tx_hash: null, split_address: "0x123", usd_value: null }], has_more: false, next_cursor: null }),
         { status: 200, headers: { "content-type": "application/json" } },
       ),
     );

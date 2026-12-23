@@ -1,7 +1,5 @@
 import { useEffect, useState } from "react";
 import { usePublicClient, useWalletClient, useSendTransaction, useWaitForTransactionReceipt } from "wagmi";
-import { SplitV2Client } from "@0xsplits/splits-sdk";
-import { SplitV2Type } from "@0xsplits/splits-sdk/types";
 import { apiFetch } from "../apiFetch.js";
 import type { PlanDetailsFormValues } from "../../components/plans/PlanDetailsForm.js";
 
@@ -67,6 +65,10 @@ export function useCreatePlanSubmit(): UseCreatePlanSubmitResult {
         payoutSplit = values.recipients[0].address;
       } else {
         setStatus("deploying-split");
+        const [{ SplitV2Client }, { SplitV2Type }] = await Promise.all([
+          import("@0xsplits/splits-sdk"),
+          import("@0xsplits/splits-sdk/types"),
+        ]);
         const splitsClient = new SplitV2Client({ chainId: CHAIN_ID, publicClient, walletClient: walletClient ?? undefined });
         const { splitAddress } = await splitsClient.createSplit({
           recipients: values.recipients.map((r) => ({ address: r.address, percentAllocation: Number(r.percentage) })),

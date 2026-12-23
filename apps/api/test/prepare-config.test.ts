@@ -1,16 +1,21 @@
-import { describe, expect, it, afterEach } from "vitest";
+import { describe, expect, it, afterEach, vi } from "vitest";
+import { readFileSync } from "node:fs";
 import { loadPrepareConfig } from "../src/config/prepare-config.js";
+
+vi.mock("node:fs", () => ({ readFileSync: vi.fn() }));
 
 describe("loadPrepareConfig", () => {
   const originalEnv = { ...process.env };
 
   afterEach(() => {
     process.env = { ...originalEnv };
+    vi.resetAllMocks();
   });
 
   it("throws when CHAIN_ID is missing", () => {
     delete process.env.CHAIN_ID;
     process.env.RPC_URL_HTTP = "http://localhost:8545";
+
     expect(() => loadPrepareConfig()).toThrow("Missing required environment variable: CHAIN_ID");
   });
 
@@ -23,11 +28,13 @@ describe("loadPrepareConfig", () => {
   it("loads chainId, rpcUrlHttp, and the deployment's subscriptionManager address for chain 84532", () => {
     process.env.CHAIN_ID = "84532";
     process.env.RPC_URL_HTTP = "http://localhost:8545";
+    vi.mocked(readFileSync).mockReturnValue(JSON.stringify({ subscriptionManager: "0x1111111111111111111111111111111111111111" }));
 
     const config = loadPrepareConfig();
 
     expect(config.chainId).toBe(84532);
     expect(config.rpcUrlHttp).toBe("http://localhost:8545");
-    expect(config.subscriptionManagerAddress).toBe("0xDc64a140Aa3E981100a9becA4E685f962f0cF6C9");
+    expect(config.subscriptionManagerAddress).toBe("0x1111111111111111111111111111111111111111");
+    expect(readFileSync).toHaveBeenCalledWith(expect.stringMatching(/deployments\/84532\.json$/), "utf-8");
   });
 });

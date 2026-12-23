@@ -1,5 +1,6 @@
-import { useQuery, useQueryClient } from "@tanstack/react-query";
+import { useQueryClient } from "@tanstack/react-query";
 import { apiFetch } from "../apiFetch.js";
+import { useApiList } from "./useApiList.js";
 
 export interface WebhookEndpoint {
   id: string;
@@ -12,18 +13,9 @@ export interface WebhookEndpoint {
   updatedAt: string;
 }
 
-interface PageEnvelope<T> {
-  data: T[];
-  has_more: boolean;
-  next_cursor: string | null;
-}
-
 export function useWebhookEndpoints() {
   const queryClient = useQueryClient();
-  const query = useQuery({
-    queryKey: ["webhook-endpoints"],
-    queryFn: () => apiFetch("/v1/webhook-endpoints") as Promise<PageEnvelope<WebhookEndpoint>>,
-  });
+  const query = useApiList<WebhookEndpoint>(["webhook-endpoints"], "/v1/webhook-endpoints");
 
   async function createEndpoint(url: string, enabledEvents?: string[]): Promise<WebhookEndpoint & { signingSecret: string }> {
     const result = (await apiFetch("/v1/webhook-endpoints", { method: "POST", body: JSON.stringify({ url, enabledEvents }) })) as WebhookEndpoint & {
@@ -33,5 +25,5 @@ export function useWebhookEndpoints() {
     return result;
   }
 
-  return { ...query, data: query.data?.data, createEndpoint };
+  return { ...query, createEndpoint };
 }
