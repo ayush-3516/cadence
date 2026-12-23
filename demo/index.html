@@ -1,0 +1,57 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="theme-color" content="#0b1020">
+  <title>Cadence — the guided walkthrough</title>
+  <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 40 40'%3E%3Crect width='40' height='40' rx='10' fill='%232f5bff'/%3E%3Cpath d='M10 25V15m10 15V10m10 15V15' stroke='white' stroke-width='4'/%3E%3C/svg%3E">
+  <link rel="stylesheet" href="/styles.css">
+  <script type="module" src="/demo.js"></script>
+</head>
+<body>
+  <a class="skip" href="#story">Skip to the story</a>
+  <header class="topbar">
+    <a class="brand" href="/" aria-label="Cadence walkthrough home"><span class="brand-mark" aria-hidden="true">▥</span>Cadence<span class="brand-caption">A guided walkthrough</span></a>
+    <span class="sample-label"><span aria-hidden="true"></span>Illustrated demo · sample data</span>
+  </header>
+  <div class="intro-strip"><strong>Recurring payments, without the busywork.</strong><span>No wallet or real payment needed for this walkthrough.</span></div>
+  <div class="workspace">
+    <nav class="chapters" aria-label="Walkthrough chapters">
+      <p class="eyebrow">The customer story</p>
+      <ol id="chapter-list"></ol>
+      <div class="nav-note"><strong>About 5 minutes</strong><p>Follow a $40 membership from the first payment to cancellation.</p></div>
+    </nav>
+    <main id="story" tabindex="-1">
+      <div class="story-topline"><span id="chapter-count" class="eyebrow"></span><button id="notes-toggle" class="text-button" aria-expanded="false" aria-controls="presenter-notes">Show presenter notes</button></div>
+      <h1 id="story-title"></h1>
+      <p id="story-description" class="story-description"></p>
+      <div id="story-stage" class="stage"></div>
+      <div id="action-feedback" class="feedback" role="status" aria-live="polite"></div>
+      <div class="story-controls">
+        <button id="back" class="button secondary">← Back</button>
+        <button id="primary" class="button primary"></button>
+      </div>
+      <aside id="presenter-notes" class="presenter-notes" hidden><p class="eyebrow">Say this out loud</p><p id="narration"></p></aside>
+      <section class="plain-language"><h2>In everyday language</h2><p id="plain-explanation"></p></section>
+    </main>
+    <aside class="example-panel" aria-label="Example membership overview">
+      <div class="panel-heading"><div class="avatar" aria-hidden="true">S</div><div><p class="eyebrow">Customer</p><h2>Sam's membership</h2></div></div>
+      <div class="membership-card"><span class="eyebrow">Maya's Creative Club</span><p class="membership-price">$40<span> / 30 days</span></p><span id="membership-status" class="status-pill"></span></div>
+      <dl class="totals">
+        <div><dt>Sam's wallet balance</dt><dd id="wallet-total"></dd></div>
+        <div><dt>Successful payments</dt><dd id="payment-count"></dd></div>
+        <div><dt>Total paid by Sam</dt><dd id="paid-total"></dd></div>
+        <div><dt>Example platform fees</dt><dd id="fee-total"></dd></div>
+        <div><dt>Shared with recipients</dt><dd id="distributed-total"></dd></div>
+        <div><dt>Available to share</dt><dd id="split-total"></dd></div>
+      </dl>
+      <p class="fee-note">This story uses an example 0.75% fee: 30¢ from a $40 payment. Real fee settings can differ.</p>
+      <details class="event-history"><summary>What has happened so far</summary><ol id="event-list"></ol></details>
+      <button id="restart" class="text-button restart">Restart the example</button>
+    </aside>
+  </div>
+  <footer><span>Cadence coordinates subscription billing. Customers control their wallets; businesses choose their revenue split.</span><span>This is an interactive explanation, not a live transaction or email service.</span></footer>
+  <noscript><p class="noscript">Enable JavaScript to use the guided walkthrough. A written presenter script is available in docs/demo-guide.md.</p></noscript>
+</body>
+</html>
